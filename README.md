@@ -1,0 +1,67 @@
+# Candle Lab Forex
+
+O Candle Lab Forex é um painel simples para analisar o EUR/USD: com dois cliques, ele baixa os preços de uma conta demo do MetaTrader 5, mostra o gráfico em 1 hora, 4 horas e diário, aponta os sinais de três regras de entrada com stop e alvo, testa cada regra nos preços carregados e calcula o tamanho da operação conforme o risco escolhido. Serve para estudar e decidir com mais critério, sem precisar saber programar.
+
+> Não envia ordens e não promete lucro. Nenhuma das regras atuais foi aprovada nos testes: os sinais são para estudo e conta demo.
+
+## O que faz hoje
+- **Baixa os preços** do EUR/USD pelo MetaTrader 5 (conta demo).
+- **Mostra o gráfico** em 1 hora, 4 horas e diário.
+- **Aponta sinais** de três regras, com preço, stop e alvo:
+  1. preço cruza a média de 50;
+  2. a mesma, só a favor da média de 200 do diário;
+  3. rompimento da máxima ou mínima de ontem, a favor da média de 200.
+- **Testa cada regra** nos preços carregados: operações, acertos, resultado, pior queda e fator de lucro.
+- **Calcula o tamanho da operação** para arriscar só o percentual definido.
+
+## O que não faz
+- Não opera sozinho nem se conecta a dinheiro real.
+- Não atualiza os preços com o painel aberto: é preciso rodar o `INICIAR.bat` de novo.
+- Não manda aviso no celular.
+- O teste não considera o juro de virar a noite (swap) nem a variação do spread.
+
+## Como usar
+Precisa de Windows 10 ou 11 e internet.
+
+**Primeira vez**
+1. Baixe o projeto (**Code → Download ZIP**) e use **Extrair tudo**.
+2. Dê dois cliques em **INICIAR.bat**. Ele instala o que faltar.
+3. Quando pedir, crie uma **conta demo** no MetaTrader 5 (**Arquivo → Abrir uma conta → MetaQuotes**).
+4. O painel abre no navegador.
+
+**Nos outros dias:** abra o MetaTrader 5 e dê dois cliques em **INICIAR.bat**.
+
+**No painel:** escolha a regra e o tempo, veja os sinais e o teste, e use o quadro "Tamanho da operação" para calcular o lote.
+
+**Para ajustar** capital, risco, stop e alvo: edite o `config.js` no Bloco de Notas, salve e aperte F5.
+
+Detalhes e problemas comuns: **[Guia completo](docs/GUIA.md)**. Critérios de risco e aprovação: **[Regras](docs/REGRAS.md)**.
+
+## Próximas evoluções
+Ideias, sem prazo. A ordem pode mudar conforme o uso.
+
+**Próximos passos**
+- Ajustar telas e textos depois do primeiro uso real.
+- Novas ideias de entrada e de saída.
+- Mostrar no painel o resultado da avaliação no histórico completo.
+
+**Depois**
+- Diário das operações na conta demo, para comparar com o teste.
+- Incluir swap e spread real no teste.
+- Outros pares (GBP/USD, USD/JPY) e ouro.
+
+**Mais adiante**
+- Aviso no celular quando surgir um sinal.
+- Ações e cripto.
+
+Uma regra só deixa de ser "estudo" se cumprir os critérios de [Regras](docs/REGRAS.md), incluindo 3 meses em conta demo.
+
+## Arquivos
+| Onde | O que é |
+|---|---|
+| `INICIAR.bat` | instala, atualiza os preços e abre o painel |
+| `ABRIR.html` | o painel |
+| `config.js` | seus ajustes |
+| `app/` | o programa |
+| `dados/` | preços baixados (não vão para o GitHub) |
+| `docs/` | guia e regras |

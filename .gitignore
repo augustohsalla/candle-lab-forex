@@ -1,0 +1,8 @@
+dados/*
+!dados/LEIA-ME.md
+fontes/
+docs/PLANO.md
+__pycache__/
+.claude/settings.local.json
+testes/
+docs/RESULTADOS.md

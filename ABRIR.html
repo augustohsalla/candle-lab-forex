@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candle Lab</title>
+<link rel="stylesheet" href="app/estilo.css">
+</head>
+<body>
+<header>
+  <div class="marca"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 3v18M18 3v18" stroke="#8b98a9" stroke-width="1.5"/><rect x="3" y="8" width="6" height="9" fill="#26d07c"/><rect x="15" y="6" width="6" height="8" fill="#ff5c6c"/></svg> CANDLE<b>LAB</b></div>
+  <div id="ticker"></div>
+  <label class="botao">Abrir meu CSV<input id="arquivo" type="file" accept=".csv,.txt" hidden></label>
+</header>
+<p id="aviso"></p>
+<section class="painel" id="sinais" hidden>
+  <h2>Sinais <span class="selo">ESTUDO · nenhuma regra aprovada</span></h2>
+  <div class="rolar"><table id="listaSinais"></table></div>
+  <small>Preço de referência = fechamento do candle do sinal. Não é ordem nem recomendação.</small>
+</section>
+<main>
+  <section class="painel grafico">
+    <h2 id="titulo"></h2>
+    <nav id="regras"></nav>
+    <nav id="tempos"></nav>
+    <canvas id="tela"></canvas>
+    <div class="legenda" id="legenda"></div>
+  </section>
+  <aside>
+    <section class="painel">
+      <h2>Regra escolhida, por tempo</h2>
+      <table id="comparar"></table>
+    </section>
+    <section class="painel">
+      <h2>Teste nos preços carregados</h2>
+      <dl id="resumo"></dl>
+    </section>
+    <section class="painel">
+      <h2>Tamanho da operação</h2>
+      <label>Lado<select id="lado"><option value="1">compra</option><option value="-1">venda</option></select></label>
+      <label>Capital<input id="capital" type="number" step="any"></label>
+      <label>Risco (%)<input id="risco" type="number" step="0.1"></label>
+      <label>Preço de entrada<input id="entrada" type="number" step="any"></label>
+      <label>Preço do stop<input id="stop" type="number" step="any"></label>
+      <label>Conversão p/ moeda da conta<input id="conversao" type="number" step="any" value="1"></label>
+      <output id="lote"></output>
+      <small>Conversão = quanto vale 1 unidade da moeda de cotação na sua conta. EUR/USD com conta em dólar: 1.</small>
+    </section>
+  </aside>
+</main>
+<script src="config.js"></script>
+<script src="app/motor.js"></script>
+<script src="dados/precos.js"></script>
+<script src="app/estrategias.js"></script>
+<script src="app/tela.js"></script>
+</body>
+</html>

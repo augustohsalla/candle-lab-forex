@@ -12,5 +12,5 @@ Painel de análise de forex (EUR/USD) para uma pessoa que opera mas não é téc
 - Papéis, mudanças e problemas em `docs/GOVERNANCA.md`: siga e mantenha atualizado.
 
 ## Onde fica
-- `app/motor.js` cálculos, `app/estrategias.js` regras na tela (espelhadas em `estrategias.py`, usado pelo robô: mude as duas), `app/tela.js` tela, `atualizar.py` preços.
+- `app/motor.js` cálculos, `app/estrategias.js` regras na tela (espelhadas em `estrategias.py`, usado pelo robô: mude as duas), `app/tela.js` tela, `app/mais.js` sessões, abas Mercado, Negociações e Diário, `atualizar.py` preços.
 - Habilidades em `.claude/skills/`.

@@ -32,7 +32,7 @@ Só quer olhar sem atualizar? Abra o **ABRIR.html**. Sem preços baixados, ele m
 
 Todo botão que envia ou liga algo pede **dois cliques**.
 
-**Modo treino:** serve só para ver o robô entrando e saindo, na demo. A cada candle de 1 min ele segue a direção do candle com 0,01 lote, stop e alvo de 5 pips, mantém até 5 abertas, fecha cada uma em 15 minutos e para em 200 por dia. Tem placar separado e não mexe no teste. Espere resultado perto de zero ou negativo.
+**Modo treino:** serve só para ver o robô entrando e saindo, na demo. A cada candle de 1 min, em 7 pares, ele segue a direção do candle com 0,01 lote, stop e alvo de 5 pips; mantém até 5 abertas (uma por par e no máximo 3 no mesmo sentido numa moeda), fecha cada uma em 15 minutos e para em 200 por dia. Tem placar separado (quantas fecharam no alvo, no stop, no tempo ou à mão, e o custo do spread) e não mexe no teste. Espere resultado perto de zero ou negativo.
 
 **Cores das operações:** verde = a favor ou stop já protegendo a entrada; amarelo = perto da entrada; laranja = andou mais de 40% até o stop; vermelho = perto do stop ou sem stop. Nas encerradas, verde é ganho e vermelho é perda.
 
@@ -61,6 +61,15 @@ O QR code vale uma vez só. Venceu? **Gerar outro QR**. Não vai usar? **Desliga
 Pelo celular você opera na demo como no computador. A senha só pode ser trocada no computador.
 
 Só os aparelhos da sua rede Tailscale chegam ao painel. Não use "Funnel" nem abra portas no roteador: isso publicaria o painel na internet. Perdeu o celular? Veja [Governança](GOVERNANCA.md).
+
+## As outras abas
+- **Análise:** o seletor no alto troca o par (EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CAD, USD/CHF, NZD/USD).
+- **Mercado:** os 7 pares lado a lado: preço, variação do dia, tendência, oscilação, spread e sinais. Clique num par para ver o gráfico.
+- **Negociações:** operações abertas e encerradas, com atualização a cada 5 segundos.
+- **Diário:** curva de resultado, resultado por par e por hora, e suas anotações (ficam em `dados/`, só neste computador).
+- **Relógio:** mostra as sessões de Ásia, Londres e Nova York. Os horários são aproximados.
+
+O teste automático opera só EUR/USD. Os outros pares servem para olhar e para o modo treino.
 
 ## O que tem na tela
 | Parte | O que mostra |

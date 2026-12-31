@@ -9,10 +9,12 @@
 <body>
 <header>
   <div class="marca"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 3v18M18 3v18" stroke="#8b98a9" stroke-width="1.5"/><rect x="3" y="8" width="6" height="9" fill="#26d07c"/><rect x="15" y="6" width="6" height="8" fill="#ff5c6c"/></svg> CANDLE<b>LAB</b></div>
+  <select id="par" title="Par mostrado na análise"><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>AUDUSD</option><option>USDCAD</option><option>USDCHF</option><option>NZDUSD</option></select>
   <div id="ticker"></div>
   <label class="botao">Abrir meu CSV<input id="arquivo" type="file" accept=".csv,.txt" hidden></label>
 </header>
-<nav id="abas"><button data-aba="analise" class="ativo">Análise</button><button data-aba="operar">Operar (demo)</button></nav>
+<div id="relogio"></div>
+<nav id="abas"><button data-aba="analise" class="ativo">Análise</button><button data-aba="mercado">Mercado</button><button data-aba="operar">Operar (demo)</button><button data-aba="negociacoes">Negociações</button><button data-aba="diario">Diário</button></nav>
 <div id="abaAnalise">
 <p id="aviso"></p>
 <section class="painel" id="sinais" hidden>
@@ -51,6 +53,26 @@
   </aside>
 </main>
 </div>
+<div id="abaMercado" class="aba" hidden>
+  <section class="painel"><h2>Mercado <span class="selo">ESTUDO · nenhuma regra aprovada</span></h2>
+    <p id="semRobomercado" class="amarelo"></p>
+    <div class="rolar"><table id="tabelaMercado" class="larga"></table></div>
+    <small>Clique num par para ver o gráfico. Tendência = preço de ontem acima ou abaixo da média de 200 dias. O teste automático opera só EUR/USD.</small>
+  </section>
+</div>
+<div id="abaNegociacoes" class="aba" hidden>
+  <section class="painel"><h2>Operações abertas <span class="selo">SOMENTE DEMO</span></h2>
+    <p id="semRobonegociacoes" class="amarelo"></p><p id="totalAberto"></p>
+    <div class="rolar"><table id="tabelaAbertas" class="larga"></table></div></section>
+  <section class="painel"><h2>Últimas encerradas</h2><div class="rolar"><table id="tabelaFechadas" class="larga"></table></div></section>
+</div>
+<div id="abaDiario" class="aba" hidden>
+  <section class="painel"><h2>Curva de resultado</h2><p id="semRobodiario" class="amarelo"></p>
+    <select id="filtroDiario"><option value="teste">teste</option><option value="treino">treino</option><option value="à mão">à mão</option><option value="todas">todas</option></select>
+    <p id="curvaTexto"></p><svg id="curva" viewBox="0 0 600 140" preserveAspectRatio="none"></svg></section>
+  <section class="painel"><h2>Por par e por hora</h2><div class="duas"><div class="rolar"><table id="porPar"></table></div><div class="rolar"><table id="porHora"></table></div></div></section>
+  <section class="painel"><h2>Anotações</h2><div class="rolar"><table id="tabelaNotas" class="larga"></table></div></section>
+</div>
 <div id="abaOperar" hidden>
   <section class="painel"><h2>Robô <span class="selo">SOMENTE DEMO · conta real bloqueada</span></h2><div id="estadoRobo"></div>
     <div id="cartoes"></div>
@@ -84,7 +106,7 @@
       <b>Modo treino</b>
       <span id="treinoBotao"></span>
       <small id="treinoPlacar"></small>
-      <small>Só para ver o robô funcionando: segue o candle de 1 min, até 5 abertas, 0,01 lote, stop e alvo de 5 pips. Não entra no placar do teste e não é uma estratégia.</small>
+      <small>Só para ver o robô funcionando: segue o candle de 1 min em 7 pares, até 5 abertas, 0,01 lote, stop e alvo de 5 pips. Não entra no placar do teste e não é uma estratégia.</small>
     </div><p id="retorno" class="amarelo"></p></section>
   <section class="painel"><h2>Teste em andamento</h2><div id="teste"></div><div id="resumoCiclo" class="cartoes"></div><div id="dias"></div><div id="mudancas"></div></section>
   <section class="painel"><h2>Aguardando sua confirmação</h2><div id="propostas"></div></section>
@@ -98,5 +120,6 @@
 <script src="app/estrategias.js"></script>
 <script src="app/tela.js"></script>
 <script src="app/operar.js"></script>
+<script src="app/mais.js"></script>
 </body>
 </html>

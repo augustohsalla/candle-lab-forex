@@ -1,6 +1,7 @@
 (function () {
   const $ = id => document.getElementById(id);
-  const cfg = window.CONFIG, P = window.PRECOS;
+  const cfg = { ...window.CONFIG }, P = window.PRECOS;
+  const custoEuro = cfg.custoPorTrade;
   const TEMPOS = [[1, '1 hora'], [4, '4 horas'], [24, 'Diário']];
   let base = P ? P.candles : Motor.exemplo(9000), tempo = 1, regra = Estrategias.LISTA[0];
   let nome = P ? `${P.par} · atualizado em ${P.atualizado}` : 'DADOS DE EXEMPLO (inventados)', demo = !P;
@@ -144,8 +145,18 @@
   });
   window.addEventListener('resize', desenhar);
   // preços novos vindos do robô (não mexe num arquivo CSV aberto à mão)
+  // outro par escolhido no alto da tela
+  window.addEventListener('par', e => {
+    const { par, candles: c } = e.detail;
+    base = c; demo = false;
+    nome = nomeRobo = `${par} · atualizado em ${new Date().toLocaleString('pt-BR')}`;
+    cfg.custoPorTrade = custoEuro * (par.endsWith('JPY') ? 100 : 1);
+    // lucro em dólar: pares que começam com USD são cotados em outra moeda
+    $('conversao').value = par.startsWith('USD') ? (1 / c.at(-1).c).toFixed(5) : 1;
+    sinais(); atualizar();
+  });
   window.addEventListener('precos', e => {
-    if (!P || nome !== nomeRobo) return;
+    if (!P || nome !== nomeRobo || window.PAR_ATUAL !== 'EURUSD') return;
     base = e.detail;
     nome = nomeRobo = `${P.par} · atualizado em ${new Date().toLocaleString('pt-BR')}`;
     sinais(); atualizar();

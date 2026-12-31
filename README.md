@@ -16,6 +16,9 @@ O Candle Lab Forex é um painel simples para analisar o EUR/USD: com dois clique
 - **Opera na demo:** na aba "Operar (demo)" você vê o estado em cartões e confirma cada proposta, ou liga o modo automático.
 - **Acompanha o teste:** um placar com operações, acertos, resultado e pior queda, e cartões com o que está aberto.
 - **Modo treino:** abre muitas operações curtas na demo (candle de 1 min, até 5 abertas), só para ver o robô trabalhando. Tem placar separado e não é uma estratégia.
+- **Sete pares:** gráfico e sinais de EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CAD, USD/CHF e NZD/USD, mais uma aba com todos lado a lado.
+- **Negociações e diário:** tabela das operações rolando, curva de resultado, resultado por par e hora, e anotações.
+- **Relógio das sessões:** Ásia, Londres e Nova York.
 - **Abre no celular:** com senha e QR code, pela sua rede Tailscale.
 
 ## O que não faz
@@ -65,7 +68,7 @@ Ideias, sem prazo. A ordem pode mudar conforme o uso.
 **Depois**
 - Comparar as operações da demo com o que o histórico previa.
 - Incluir swap e spread real no teste.
-- Outros pares (GBP/USD, USD/JPY) e ouro.
+- Testar as regras nos outros pares pela tela, e ouro.
 
 **Mais adiante**
 - Aviso no celular quando surgir um sinal.

@@ -32,7 +32,7 @@ O histórico de mudanças é o próprio histórico do GitHub (**Commits**). Trav
 
 ## Modo treino
 - Serve para conferir o robô, nunca para aprovar regra.
-- Só conta demo, placar separado, 0,01 lote e no máximo 30 operações por dia.
+- Só conta demo, placar separado, 0,01 lote e até 5 abertas e no máximo 200 operações por dia.
 
 ## Dados e segurança
 | Item | Onde fica | Vai para o GitHub? |

@@ -2,7 +2,7 @@
 
 O Candle Lab Forex é um painel simples para analisar o EUR/USD: com dois cliques, ele baixa os preços de uma conta demo do MetaTrader 5, mostra o gráfico em 1 hora, 4 horas e diário, aponta os sinais de três regras de entrada com stop e alvo, testa cada regra nos preços carregados e calcula o tamanho da operação conforme o risco escolhido. Serve para estudar e decidir com mais critério, sem precisar saber programar.
 
-> Envia ordens só em conta demo (confirmadas por você ou no modo automático) e não promete lucro. Nenhuma das regras atuais foi aprovada nos testes: os sinais são para estudo e conta demo.
+> Envia ordens só em conta demo (confirmadas por você, no modo automático ou no modo treino) e não promete lucro. Nenhuma das regras atuais foi aprovada nos testes: os sinais são para estudo e conta demo.
 
 ## O que faz hoje
 - **Baixa os preços** do EUR/USD pelo MetaTrader 5 (conta demo).
@@ -14,9 +14,12 @@ O Candle Lab Forex é um painel simples para analisar o EUR/USD: com dois clique
 - **Testa cada regra** nos preços carregados: operações, acertos, resultado, pior queda e fator de lucro.
 - **Calcula o tamanho da operação** para arriscar só o percentual definido.
 - **Opera na demo:** na aba "Operar (demo)" você vê o estado em cartões e confirma cada proposta, ou liga o modo automático.
+- **Acompanha o teste:** um placar com operações, acertos, resultado e pior queda, e cartões com o que está aberto.
+- **Modo treino:** abre muitas operações curtas na demo (candle de 1 min, até 5 abertas), só para ver o robô trabalhando. Tem placar separado e não é uma estratégia.
+- **Abre no celular:** com senha e QR code, pela sua rede Tailscale.
 
 ## O que não faz
-- Não opera em conta real: ela é bloqueada. O modo automático vem desligado e só vale na demo.
+- Não opera em conta real: ela é bloqueada. Os modos automático e treino vêm desligados e só valem na demo.
 - Não manda aviso no celular (mas dá para [abrir o painel pelo celular](docs/GUIA.md)).
 - O teste não considera o juro de virar a noite (swap) nem a variação do spread.
 
@@ -60,7 +63,7 @@ Ideias, sem prazo. A ordem pode mudar conforme o uso.
 - Mostrar no painel o resultado da avaliação no histórico completo.
 
 **Depois**
-- Diário das operações na conta demo, para comparar com o teste.
+- Comparar as operações da demo com o que o histórico previa.
 - Incluir swap e spread real no teste.
 - Outros pares (GBP/USD, USD/JPY) e ouro.
 

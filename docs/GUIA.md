@@ -32,7 +32,7 @@ Só quer olhar sem atualizar? Abra o **ABRIR.html**. Sem preços baixados, ele m
 
 Todo botão que envia ou liga algo pede **dois cliques**.
 
-**Modo treino:** serve só para ver o robô entrando e saindo, na demo. A cada candle de 15 min, se não houver operação de treino aberta, ele segue a direção do candle com 0,01 lote, stop e alvo de 8 pips, fecha em 1 hora e para em 30 por dia. Tem placar separado e não mexe no teste. Espere resultado perto de zero ou negativo.
+**Modo treino:** serve só para ver o robô entrando e saindo, na demo. A cada candle de 1 min ele segue a direção do candle com 0,01 lote, stop e alvo de 5 pips, mantém até 5 abertas, fecha cada uma em 15 minutos e para em 200 por dia. Tem placar separado e não mexe no teste. Espere resultado perto de zero ou negativo.
 
 **Cores das operações:** verde = a favor ou stop já protegendo a entrada; amarelo = perto da entrada; laranja = andou mais de 40% até o stop; vermelho = perto do stop ou sem stop. Nas encerradas, verde é ganho e vermelho é perda.
 

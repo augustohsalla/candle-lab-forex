@@ -24,7 +24,8 @@ MAGICO = 505050           # marca as ordens do robô
 PIP = 0.0001
 # Modo treino: opera muito só para exercitar o robô. Marca própria, fora do placar e das travas do teste.
 TREINO = 505051
-TREINO_LOTE, TREINO_PIPS, TREINO_MINUTOS, TREINO_POR_DIA = 0.01, 8, 60, 30
+TREINO_LOTE, TREINO_PIPS, TREINO_MINUTOS, TREINO_POR_DIA = 0.01, 5, 15, 200
+TREINO_ABERTAS = 5       # ao mesmo tempo
 RISCO_MAXIMO = 0.5        # % da banca por operação
 LIMITES = {"dia": 1.5, "semana": 3.0, "total": 10.0}   # % da banca
 SPREAD_MAXIMO = 2.0       # pips
@@ -344,7 +345,7 @@ class Robo:
         return {}
 
     def treinar(self):
-        """Segue o último candle de 15 min: uma operação por vez, stop e alvo curtos, fecha em 1 hora."""
+        """Segue o último candle de 1 min: algumas operações ao mesmo tempo, stop e alvo curtos."""
         t = self.estado.get("treino")
         if not t or not t.get("ligado") or not self.estado["ligado"]:
             return
@@ -358,10 +359,11 @@ class Robo:
         for p in abertas:
             if tick.time - p.time >= TREINO_MINUTOS * 60:
                 self.fechar(p.ticket)
-        if abertas:
-            t["texto"] = "Com uma operação de treino aberta."
+        abertas = self.posicoes(TREINO)
+        if len(abertas) >= TREINO_ABERTAS:
+            t["texto"] = f"{TREINO_ABERTAS} operações de treino abertas (o máximo)."
             return
-        vela = mt5.copy_rates_from_pos(PAR, mt5.TIMEFRAME_M15, 1, 1)
+        vela = mt5.copy_rates_from_pos(PAR, mt5.TIMEFRAME_M1, 1, 1)
         if vela is None or not len(vela):
             return
         v = vela[0]
@@ -370,8 +372,8 @@ class Robo:
             t["dia"], t["hoje"] = dia, 0
         lado = 1 if v["close"] > v["open"] else -1 if v["close"] < v["open"] else 0
         # candle já usado, velho (mercado parado) ou sem direção: espera
-        if quando == t.get("candle") or tick.time - quando > 35 * 60 or not lado:
-            t["texto"] = "Aguardando o próximo candle de 15 min."
+        if quando == t.get("candle") or tick.time - quando > 3 * 60 or not lado:
+            t["texto"] = "Aguardando o próximo candle de 1 min."
             return
         if t["hoje"] >= TREINO_POR_DIA:
             t["texto"] = f"Limite de {TREINO_POR_DIA} operações de treino por dia."

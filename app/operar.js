@@ -36,6 +36,49 @@
   }
   const dinheiro = x => 'US$ ' + x.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+  let senhaPronta = false;
+  // sem letras que se confundem (l, 1, o, 0)
+  const gerarSenha = () => [...crypto.getRandomValues(new Uint32Array(10))]
+    .map(n => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('');
+  $('verSenha').onclick = () => {
+    const c = $('senhaCelular'), esconder = c.type === 'text';
+    c.type = esconder ? 'password' : 'text';
+    $('verSenha').textContent = esconder ? 'Ver senha' : 'Esconder';
+  };
+  let qrAte = 0;
+  function apagarQr(texto) {
+    qrAte = 0;
+    $('qr').textContent = '';
+    $('desligarQr').hidden = true;
+    $('salvarSenha').textContent = 'Gerar outro QR';
+    $('infoCelular').textContent = texto;
+  }
+  // contagem regressiva
+  setInterval(() => {
+    if (!qrAte) return;
+    const s = Math.ceil((qrAte - Date.now()) / 1000);
+    if (s <= 0) apagarQr('O QR code venceu. Gere outro.');
+    else $('infoCelular').textContent = `Leia agora: ${s} s. Com o Tailscale ligado no celular, leia e toque em "Entrar". Vale uma vez só.`;
+  }, 500);
+  $('desligarQr').onclick = async () => {
+    try { await api('parear', { desligar: true }); apagarQr('QR code desligado.'); }
+    catch (e) { $('retorno').textContent = e.message; }
+  };
+  $('salvarSenha').onclick = async () => {
+    const c = $('senhaCelular');
+    try {
+      if (c.value) await api('senha', { senha: c.value });
+      const r = await api('parear', { segundos: Number($('tempoQr').value) });
+      $('qr').innerHTML = r.qr;  // SVG gerado pelo próprio robô, neste computador
+      qrAte = Date.now() + r.segundos * 1000;
+      $('desligarQr').hidden = false;
+      $('salvarSenha').textContent = 'Gerar outro QR';
+      c.value = ''; c.type = 'password'; $('verSenha').textContent = 'Ver senha';
+      $('retorno').textContent = '';
+    } catch (e) { $('retorno').textContent = e.message; }
+    atualizar(true);
+  };
+
   // Bolinha colorida + texto (a cor nunca vai sozinha)
   function status(pai, o) {
     const s = el(pai, 'span', undefined, 'status');
@@ -91,6 +134,16 @@
       }
       $('estadoRobo').textContent = `Banca usada no cálculo ${dinheiro(p.banca)} · risco ${p.risco}% por operação`;
 
+      $('celular').hidden = !p.acesso.local;  // senha só no computador
+      if (!qrAte) {
+        $('salvarSenha').textContent = p.acesso.senha && !$('senhaCelular').value ? 'Mostrar QR code' : 'Salvar e mostrar QR';
+        if (!p.acesso.senha && !$('infoCelular').textContent) $('infoCelular').textContent = 'Primeira vez: clique em "Ver senha" e anote. Ela só é pedida se você entrar sem o QR code.';
+      } else if (!p.acesso.qr_ativo && Date.now() < qrAte) {
+        apagarQr('Aparelho conectado. O QR code foi usado.');
+      }
+      // primeira vez: já deixa uma senha forte pronta (escondida)
+      if (!p.acesso.senha && !senhaPronta) { $('senhaCelular').value = gerarSenha(); senhaPronta = true; }
+      if (p.acesso.senha) $('senhaCelular').placeholder = 'senha já criada';
       const com = $('comandos'); com.textContent = '';
       botao(com, p.algo ? 'Desligar Algo Trading' : 'Ligar Algo Trading', () => api('algo', { ligar: !p.algo }));
       botao(com, p.ligado ? 'Desligar robô' : 'Ligar robô', () => api('ligar', { ligado: !p.ligado }));
@@ -124,7 +177,7 @@
       for (const linha of p.mudancas) el(mud, 'p', linha);
 
       const prop = $('propostas'); prop.textContent = '';
-      if (!planos.length) el(prop, 'p', 'Nenhum sinal no último candle fechado. A tela confere de novo a cada minuto.');
+      if (!planos.length) el(prop, 'p', 'Nenhum sinal no último candle fechado. A tela se atualiza sozinha.');
       for (const [s, plano, motivo] of planos) {
         const c = el(prop, 'div', undefined, 'proposta');
         el(c, 'b', `${s.lado > 0 ? 'COMPRA' : 'VENDA'} · ${s.regra} · ${s.tempo}`, s.lado > 0 ? 'sobe' : 'desce');

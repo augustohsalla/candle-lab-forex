@@ -17,7 +17,7 @@ O Candle Lab Forex é um painel simples para analisar o EUR/USD: com dois clique
 
 ## O que não faz
 - Não opera em conta real: ela é bloqueada. O modo automático vem desligado e só vale na demo.
-- Não manda aviso no celular.
+- Não manda aviso no celular (mas dá para [abrir o painel pelo celular](docs/GUIA.md)).
 - O teste não considera o juro de virar a noite (swap) nem a variação do spread.
 
 ## Como usar
@@ -31,11 +31,15 @@ Precisa de Windows 10 ou 11 e internet.
 
 **Nos outros dias:** abra o MetaTrader 5 e dê dois cliques em **INICIAR.bat**.
 
-**No painel:** escolha a regra e o tempo, veja os sinais e o teste, e use o quadro "Tamanho da operação" para calcular o lote.
+**No painel, aba de análise:** escolha a regra e o tempo, veja os sinais e o teste, e calcule o lote no quadro "Tamanho da operação".
+
+**Para operar na demo:** aba **Operar (demo)**, confirme cada proposta ou ligue o automático. [Passo a passo](docs/GUIA.md).
+
+**Pelo celular (opcional):** Tailscale nos dois aparelhos, depois é só ler o QR code do painel.
 
 **Para ajustar** capital, risco, stop e alvo: edite o `config.js` no Bloco de Notas, salve e aperte F5.
 
-Detalhes e problemas comuns: **[Guia completo](docs/GUIA.md)**. Critérios de risco e aprovação: **[Regras](docs/REGRAS.md)**.
+Detalhes e problemas comuns: **[Guia completo](docs/GUIA.md)**. Critérios de risco e aprovação: **[Regras](docs/REGRAS.md)**. Quem decide, como mudar e o que fazer em problemas: **[Governança](docs/GOVERNANCA.md)**.
 
 ## Habilidades para o Claude
 Opcional: o painel funciona sem isso. Quem usar o Claude Code pode abrir esta pasta e pedir em português.
@@ -76,6 +80,7 @@ Uma regra só deixa de ser "estudo" se cumprir os critérios de [Regras](docs/RE
 | `robo.py` | o robô: serve o painel e envia ordens na demo |
 | `estrategias.py` | as três regras para o robô |
 | `atualizar.py` | baixa os preços |
+| `acesso.py` | senha e acesso pelo celular |
 | `dados/` | preços baixados (não vão para o GitHub) |
-| `docs/` | guia e regras |
+| `docs/` | guia, regras e governança |
 | `.claude/skills/` | habilidades para o Claude |

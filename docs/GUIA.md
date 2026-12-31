@@ -18,11 +18,18 @@ Precisa de Windows 10 ou 11 e internet.
 
 Só quer olhar sem atualizar? Abra o **ABRIR.html**. Sem preços baixados, ele mostra dados inventados.
 
-## Operar na demo
-1. Abra pelo **INICIAR.bat** e deixe a janela preta aberta.
-2. Ligue o **Algo Trading**: botão no painel, ou Ctrl+E no MetaTrader.
-3. No painel, abra a aba **Operar (demo)**. Quando houver sinal no último candle fechado, aparece a proposta com entrada, stop, alvo, lote, perda e ganho possíveis.
-4. Para enviar, clique em **Enviar na demo** e clique de novo para confirmar.
+## Operar na demo, passo a passo
+1. Abra o MetaTrader 5 na conta demo.
+2. Dois cliques em **INICIAR.bat** e deixe a janela preta aberta.
+3. No painel, abra a aba **Operar (demo)**.
+4. Confira os cartões: MetaTrader **Conectado**, conta **DEMO**, **Algo Trading** e **Robô** ligados. Se o Algo Trading estiver desligado, clique em **Ligar Algo Trading**.
+5. Confira as travas (operações ao mesmo tempo e risco somado) e salve se mudar.
+6. Escolha como operar:
+   - **Confirmando:** quando houver proposta, leia entrada, stop, alvo, perda e ganho, clique em **Enviar na demo** e clique de novo.
+   - **Automático:** escolha a regra e o tempo e clique em **Ligar automático** duas vezes.
+7. Acompanhe em **Operações abertas**, **encerradas** e no placar do teste.
+
+Todo botão que envia ou liga algo pede **dois cliques**.
 
 **Cores das operações:** verde = a favor ou stop já protegendo a entrada; amarelo = perto da entrada; laranja = andou mais de 40% até o stop; vermelho = perto do stop ou sem stop. Nas encerradas, verde é ganho e vermelho é perda.
 
@@ -31,6 +38,26 @@ Só quer olhar sem atualizar? Abra o **ABRIR.html**. Sem preços baixados, ele m
 **Teste em andamento:** um placar só (operações, acertos, resultado, pior queda), contado desde que o automático foi ligado pela primeira vez. Mudanças de travas e do config.js ficam anotadas com a data, sem zerar.
 
 Travas ajustáveis na tela: operações ao mesmo tempo (1 a 10) e risco somado das abertas (0,5% a 3%). Fixas: só conta demo, uma por regra e tempo, sem operações em sentidos opostos, risco de até 0,5% da `capital` do config.js, parada com perda de 1,5% no dia, 3% na semana ou 10% no total, e spread de até 2 pips. O stop e o alvo ficam no MetaTrader mesmo se o painel for fechado.
+
+## Ver e controlar pelo celular (opcional)
+O computador continua fazendo tudo, então precisa ficar ligado, com o MetaTrader e a janela preta abertos.
+
+**Preparar (uma vez)**
+1. Instale o [Tailscale](https://tailscale.com/download) no computador e no celular.
+2. Entre com a **mesma conta** nos dois e deixe conectado.
+
+**Conectar o celular**
+1. No computador, aba **Operar (demo)**, abra a parte do celular.
+2. Na primeira vez, clique em **Ver senha** e anote a senha sugerida (ou escreva a sua, com 8 caracteres ou mais).
+3. Escolha por quanto tempo o QR code vale (30 s, 1 ou 5 min) e clique no botão ao lado do campo da senha. Se o Tailscale pedir para ativar HTTPS, siga o link que ele mostrar.
+4. No celular, aponte a câmera para o QR code e toque em **Entrar**.
+5. Se quiser, use **Adicionar à tela de início**.
+
+O QR code vale uma vez só. Venceu? **Gerar outro QR**. Não vai usar? **Desligar QR**. Sem QR code, abra o endereço no celular e digite a senha.
+
+Pelo celular você opera na demo como no computador. A senha só pode ser trocada no computador.
+
+Só os aparelhos da sua rede Tailscale chegam ao painel. Não use "Funnel" nem abra portas no roteador: isso publicaria o painel na internet. Perdeu o celular? Veja [Governança](GOVERNANCA.md).
 
 ## O que tem na tela
 | Parte | O que mostra |
@@ -62,13 +89,21 @@ Abra **config.js** no Bloco de Notas, mude o número, salve e aperte F5 no paine
 | `alvoEmR` | Alvo, em múltiplos do risco |
 | `custoPorTrade` | Spread e taxas, em preço |
 
+## Atualizar para uma versão nova
+1. Feche a janela preta.
+2. Baixe o ZIP novo e extraia em outra pasta.
+3. Copie da pasta antiga a pasta `dados/` e o seu `config.js`.
+4. Dois cliques em **INICIAR.bat** na pasta nova.
+
 ## Dependências
 | O quê | Para quê | Instalado por |
 |---|---|---|
 | Navegador | Abrir o painel | já vem no Windows |
-| Python 3.14 | Baixar os preços | INICIAR.bat |
+| Python 3.14 | Baixar os preços e rodar o robô | INICIAR.bat |
+| Biblioteca `segno` (opcional) | QR code do celular | INICIAR.bat |
 | Biblioteca `MetaTrader5` | Falar com o MetaTrader | INICIAR.bat |
-| MetaTrader 5 com conta demo | Fonte dos preços | INICIAR.bat (a conta é você quem cria) |
+| Tailscale (opcional) | Abrir pelo celular | você instala |
+| MetaTrader 5 com conta demo | Preços e ordens na demo | INICIAR.bat (a conta é você quem cria) |
 
 ## Problemas comuns
 | Aparece | Faça |

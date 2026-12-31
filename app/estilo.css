@@ -38,6 +38,12 @@ button.acao:disabled{opacity:.5}
 .linha select{width:auto}
 .linha button,.linha label{margin:0}
 .linha input{width:70px}
+#celular{margin-top:12px;border-top:1px solid #1d2633;padding-top:10px}
+#desligarQr[hidden]{display:none}
+#celular summary{cursor:pointer;margin-bottom:8px}
+button.claro{background:#0a0e14;color:#d7dee8;border:1px solid #2a3647;border-radius:5px;padding:5px 12px;cursor:pointer}
+#qr{flex-basis:100%}#qr svg{display:block;border-radius:8px}
+.linha #senhaCelular{width:180px}
 .status{display:inline-flex;gap:6px;align-items:center;font-weight:600;margin-right:8px}
 .bola{width:12px;height:12px;border-radius:50%;display:inline-block}
 .bola.verde{background:#26d07c}.bola.amarelo{background:#e8d24a}.bola.laranja{background:#ff9a3c}.bola.vermelho{background:#ff5c6c}
@@ -51,3 +57,17 @@ label.botao{color:#06120c;margin:0}
 input{width:105px;background:#0a0e14;border:1px solid #2a3647;color:#d7dee8;border-radius:4px;padding:4px 6px}
 output{display:block;font:600 20px Consolas,monospace;color:#26d07c;margin:8px 0}
 small{color:#66758a}
+
+@media(max-width:600px){
+  body{padding:8px}
+  canvas{height:300px}
+  header label.botao{display:none}
+  #cartoes,.cartoes{grid-template-columns:1fr 1fr}
+  button.acao,nav button{min-height:44px}
+  #abas button{flex:1}
+  .linha{flex-direction:column;align-items:stretch}
+  .linha label{justify-content:space-between}
+  .linha select,.linha #senhaCelular{width:100%;min-height:40px}
+  .linha button{width:100%}
+  #comandos button{width:100%;margin-right:0}
+}

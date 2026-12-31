@@ -20,6 +20,8 @@ echo Instalando a biblioteca do MetaTrader 5 (so na primeira vez)...
 if errorlevel 1 goto erro_pip
 
 :metatrader
+rem QR code do celular; se falhar, o painel mostra so o endereco
+%PY% -c "import segno" >nul 2>&1 || %PY% -m pip install segno
 if exist "%ProgramFiles%\MetaTrader 5\terminal64.exe" goto precos
 if exist "%APPDATA%\MetaTrader 5\terminal64.exe" goto precos
 echo Baixando o instalador do MetaTrader 5 (site oficial)...

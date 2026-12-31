@@ -55,6 +55,18 @@
   <section class="painel"><h2>Robô <span class="selo">SOMENTE DEMO · conta real bloqueada</span></h2><div id="estadoRobo"></div>
     <div id="cartoes"></div>
     <div id="comandos"></div>
+    <details id="celular" hidden>
+      <summary><b>Celular</b> <small>ver e controlar pelo telefone</small></summary>
+      <div class="linha">
+      <input id="senhaCelular" type="password" autocomplete="new-password">
+      <button id="verSenha" class="claro" type="button">Ver senha</button>
+      <button id="salvarSenha" class="acao" type="button">Salvar e mostrar QR</button>
+      <select id="tempoQr"><option value="30">QR por 30 s</option><option value="60" selected>QR por 1 min</option><option value="300">QR por 5 min</option></select>
+      <button id="desligarQr" class="claro" type="button" hidden>Desligar QR</button>
+      <small id="infoCelular"></small>
+      <div id="qr"></div>
+    </div>
+    </details>
     <div id="travas" class="linha">
       <b>Travas</b>
       <label>Operações ao mesmo tempo <input id="maxOperacoes" type="number" min="1" max="10" step="1"></label>

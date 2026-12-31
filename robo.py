@@ -5,11 +5,15 @@ import math
 import re
 import secrets
 import sys
+import threading
 import time
 import webbrowser
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
+
+from acesso import PAGINA_PAR, PAGINA_SENHA, PORTA_CELULAR, Acesso, qr_svg
 
 from estrategias import REGRAS, sinais_atuais
 
@@ -465,11 +469,30 @@ def manter_acordado(sim):
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if sim else 0x80000000)
 
 
-def servidor(robo, porta=PORTA):
-    token = secrets.token_urlsafe(32)
+def servidor(robo, porta=PORTA, acesso=None, celular=False, trava=None, token=None):
+    """celular=True é a porta usada pelo Tailscale: tudo ali exige senha."""
+    acesso = acesso or Acesso(robo.raiz)
+    trava = trava or threading.Lock()  # uma coisa de cada vez no MetaTrader
+    token = token or secrets.token_urlsafe(32)
     hosts = {f"127.0.0.1:{porta}", f"localhost:{porta}"}
 
     class Pedido(BaseHTTPRequestHandler):
+        timeout = 10  # conexão parada não pode segurar o robô
+
+        def host_ok(self):
+            host = self.headers.get("Host", "")
+            return host.endswith(".ts.net") if celular else host in hosts
+
+        def pagina_senha(self, aviso="", codigo=200):
+            self.responder(codigo, PAGINA_SENHA.replace("__AVISO__", aviso).encode(), "text/html")
+
+        def abrir_sessao(self, sessao):
+            self.send_response(303)
+            self.send_header("Set-Cookie", f"sessao={sessao}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800")
+            self.send_header("Location", "/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
         def log_message(self, *a):
             pass
 
@@ -488,18 +511,36 @@ def servidor(robo, porta=PORTA):
             if not secrets.compare_digest(self.headers.get("X-Token", ""), token):
                 return self.responder(403, {"erro": "Recarregue a página."})
             try:
-                self.responder(200, acao())
+                with trava:
+                    resposta = acao()
+                self.responder(200, resposta)
             except Recusa as e:
                 self.responder(409, {"erro": str(e)})
             except Exception as e:
                 self.responder(500, {"erro": f"Erro no robô: {e}"})
 
+        def painel(self):
+            dados = robo.painel()
+            dados["acesso"] = {"local": not celular, "senha": acesso.dados() is not None,
+                               "endereco": acesso.endereco,
+                               "qr_ativo": acesso.par_ativo()}
+            return dados
+
         def do_GET(self):
-            if self.headers.get("Host") not in hosts:
+            if not self.host_ok():
                 return self.responder(403, {"erro": "host"})
             caminho = self.path.split("?")[0]
+            if celular and caminho == "/parear":
+                codigo = parse_qs(self.path.partition("?")[2]).get("c", [""])[0]
+                if not re.fullmatch(r"[\w-]{10,60}", codigo):
+                    return self.pagina_senha()
+                return self.responder(200, PAGINA_PAR.replace("__CODIGO__", codigo).encode(), "text/html")
+            if celular and not acesso.valida(self.headers.get("Cookie")):
+                if caminho.startswith("/api/"):
+                    return self.responder(403, {"erro": "Entre de novo."})
+                return self.pagina_senha()
             if caminho == "/api/painel":
-                return self.api(robo.painel)
+                return self.api(self.painel)
             if caminho == "/api/precos":
                 return self.api(robo.candles)
             if caminho == "/dados/precos.js":
@@ -518,8 +559,18 @@ def servidor(robo, porta=PORTA):
             self.responder(404, {"erro": "não encontrado"})
 
         def do_POST(self):
-            if self.headers.get("Host") not in hosts:
+            if not self.host_ok():
                 return self.responder(403, {"erro": "host"})
+            if celular and self.path in ("/entrar", "/parear"):
+                tamanho = min(int(self.headers.get("Content-Length", 0)), 500)
+                campos = parse_qs(self.rfile.read(tamanho).decode(errors="ignore"))
+                if self.path == "/parear":
+                    sessao, motivo = acesso.parear(campos.get("c", [""])[0]), "QR code vencido. Gere outro no computador."
+                else:
+                    sessao, motivo = acesso.entrar(campos.get("senha", [""])[0])
+                return self.abrir_sessao(sessao) if sessao else self.pagina_senha(motivo, 401)
+            if celular and not acesso.valida(self.headers.get("Cookie")):
+                return self.responder(403, {"erro": "Entre de novo."})
             try:
                 corpo = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 5000)) or b"{}")
             except ValueError:
@@ -533,6 +584,17 @@ def servidor(robo, porta=PORTA):
                 robo.anotar("Robô ligado" if robo.estado["ligado"] else "Robô DESLIGADO")
                 return {}
 
+            def senha():
+                try:
+                    acesso.definir_senha(corpo.get("senha"))
+                except ValueError as e:
+                    raise Recusa(str(e))
+                robo.anotar("Senha do celular alterada")
+                aviso = acesso.ligar_tailscale()
+                if aviso:
+                    raise Recusa("Senha salva. " + aviso)
+                return {}
+
             acoes = {"/api/simular": lambda: robo.montar(corpo)[2],
                      "/api/confirmar": lambda: robo.confirmar(corpo),
                      "/api/fechar": lambda: robo.fechar(corpo.get("ticket")) or {},
@@ -540,6 +602,26 @@ def servidor(robo, porta=PORTA):
                      "/api/algo": lambda: robo.algo(bool(corpo.get("ligar"))),
                      "/api/auto": lambda: robo.automatico(corpo),
                      "/api/travas": lambda: robo.ajustar_travas(corpo)}
+            def parear():
+                if corpo.get("desligar"):
+                    acesso.par = None
+                    return {}
+                segundos = corpo.get("segundos", 60)
+                if segundos not in (30, 60, 300):
+                    raise Recusa("Tempo inválido.")
+                if acesso.dados() is None:
+                    raise Recusa("Salve uma senha primeiro.")
+                aviso = "" if acesso.endereco else acesso.ligar_tailscale()
+                if aviso:
+                    raise Recusa(aviso)
+                qr = qr_svg(f"{acesso.endereco}/parear?c={acesso.novo_par(segundos)}")
+                if not qr:
+                    raise Recusa(f"Sem o QR code (falta a biblioteca segno). Abra {acesso.endereco} no celular.")
+                return {"qr": qr, "segundos": segundos}
+
+            if not celular:  # senha e QR só no próprio computador
+                acoes["/api/senha"] = senha
+                acoes["/api/parear"] = parear
             if self.path not in acoes:
                 return self.responder(404, {"erro": "não encontrado"})
             self.api(acoes[self.path])
@@ -553,9 +635,12 @@ def servidor(robo, porta=PORTA):
             if time.monotonic() < self.proxima:
                 return
             self.proxima = time.monotonic() + INTERVALO
+            if celular:
+                return  # só a porta principal roda o automático
             manter_acordado(robo.auto["ligado"])
             try:
-                robo.conferir()
+                with trava:
+                    robo.conferir()
             except Recusa as e:
                 robo.conferencia = {"quando": f"{datetime.now():%d/%m %H:%M}", "texto": str(e)}
                 robo.mt5.initialize()  # tenta reconectar se o MetaTrader foi reaberto
@@ -570,13 +655,19 @@ def main():
     if not mt5.initialize() or not mt5.symbol_select(PAR, True):
         sys.exit(f"Não consegui falar com o MetaTrader 5. {mt5.last_error()}")
     endereco = f"http://127.0.0.1:{PORTA}/"
+    robo = Robo(mt5)
+    acesso, trava = Acesso(robo.raiz), threading.Lock()
     try:
-        http, _ = servidor(Robo(mt5))
+        http, token = servidor(robo, PORTA, acesso, trava=trava)
+        movel, _ = servidor(robo, PORTA_CELULAR, acesso, celular=True, trava=trava, token=token)
     except OSError:
         webbrowser.open(endereco)
         print("O painel já está rodando em outra janela.")
         return
     print(f"Painel em {endereco}\nO robô roda nesta janela, com ou sem a página aberta. Para encerrar, feche-a.")
+    threading.Thread(target=movel.serve_forever, daemon=True).start()
+    if acesso.dados():
+        print(acesso.ligar_tailscale() or f"No celular: {acesso.endereco}")
     webbrowser.open(endereco)
     try:
         http.serve_forever()

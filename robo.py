@@ -1,0 +1,588 @@
+"""Robô em modo confirmação: serve o painel em 127.0.0.1 e envia ordens SÓ em conta DEMO,
+uma por vez, depois que a pessoa confirma na tela. As travas ficam aqui, não no navegador."""
+import json
+import math
+import re
+import secrets
+import sys
+import time
+import webbrowser
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from estrategias import REGRAS, sinais_atuais
+
+RAIZ = Path(__file__).parent
+PORTA = 8765
+PAR = "EURUSD"
+MAGICO = 505050           # marca as ordens do robô
+PIP = 0.0001
+RISCO_MAXIMO = 0.5        # % da banca por operação
+LIMITES = {"dia": 1.5, "semana": 3.0, "total": 10.0}   # % da banca
+SPREAD_MAXIMO = 2.0       # pips
+# travas ajustáveis na tela: (padrão, mínimo, máximo)
+TRAVAS = {"maxOperacoes": (3, 1, 10), "riscoTotal": (1.5, 0.5, 3.0)}
+TEMPOS = {"1h": 1, "4h": 4, "diário": 24}
+FILTROS_TEMPO = {"1h e 4h": ("1h", "4h"), "todos": tuple(TEMPOS), **{t: (t,) for t in TEMPOS}}
+INTERVALO = 30            # segundos entre conferências do modo automático
+
+
+class Recusa(Exception):
+    pass
+
+
+def quando_utc(segundos):
+    return datetime.fromtimestamp(int(segundos), timezone.utc)
+
+
+def atalho_algo_trading(pasta_mt5):
+    """Aperta Ctrl+E na janela do MetaTrader (a biblioteca não tem comando para o Algo Trading).
+    Só envia as teclas se a janela do MetaTrader estiver mesmo na frente."""
+    import ctypes
+    import os
+    import time
+    from ctypes import wintypes
+    u, k = ctypes.windll.user32, ctypes.windll.kernel32
+    alvo = os.path.normcase(os.path.join(pasta_mt5, "terminal64.exe"))
+    janelas = []
+
+    def ver(h, _):
+        pid = wintypes.DWORD()
+        u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        processo = k.OpenProcess(0x1000, False, pid.value)
+        if processo and u.IsWindowVisible(h):
+            nome, n = ctypes.create_unicode_buffer(600), wintypes.DWORD(600)
+            classe = ctypes.create_unicode_buffer(100)
+            u.GetClassNameW(h, classe, 100)
+            if (k.QueryFullProcessImageNameW(processo, 0, nome, ctypes.byref(n))
+                    and os.path.normcase(nome.value) == alvo and classe.value.startswith("MetaQuotes::")):
+                janelas.append(h)
+        if processo:
+            k.CloseHandle(processo)
+        return True
+
+    u.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(ver), 0)
+    if not janelas:
+        return
+    h = janelas[0]
+    tecla = lambda vk, solta=False: u.keybd_event(vk, 0, 2 if solta else 0, 0)
+    u.ShowWindow(h, 9)
+    tecla(0x12); tecla(0x12, True)  # Alt: o Windows só deixa trocar de janela depois de uma tecla
+    u.SetForegroundWindow(h)
+    time.sleep(0.4)
+    if u.GetForegroundWindow() != h:
+        return
+    tecla(0x11); tecla(0x45); tecla(0x45, True); tecla(0x11, True)
+    time.sleep(1.0)
+
+
+def status_aberta(lado, preco, atual, stop):
+    """Cor e texto conforme o quanto do caminho até o stop (ou a favor) a operação já andou."""
+    if not stop:
+        return "vermelho", "Sem stop"
+    andou = lado * (atual - preco) / (abs(preco - stop) or PIP)
+    if lado * (stop - preco) >= 0:
+        return "verde", "Stop já protege a entrada"
+    if andou <= -0.75:
+        return "vermelho", "Perto do stop"
+    if andou <= -0.4:
+        return "laranja", "Atenção"
+    if andou < 0.2:
+        return "amarelo", "Perto da entrada"
+    return "verde", "A favor"
+
+
+class Robo:
+    def __init__(self, mt5, raiz=RAIZ, atalho=atalho_algo_trading):
+        self.atalho = atalho
+        self.conferencia = {"quando": "", "texto": "Automático desligado."}
+        self.ultimo_tick = None
+        self.mt5 = mt5
+        self.raiz = Path(raiz)
+        self.arquivo = self.raiz / "dados" / "robo.json"
+        try:
+            self.estado = json.loads(self.arquivo.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            self.estado = {"ligado": True, "enviados": [], "registro": []}
+        # fica gravado: se o computador reiniciar, o teste continua ao abrir o robô de novo
+        self.auto = self.estado.get("auto", {"ligado": False, "regra": "todas", "tempo": "1h e 4h"})
+
+    def salvar(self):
+        self.arquivo.parent.mkdir(exist_ok=True)
+        self.arquivo.write_text(json.dumps(self.estado, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    def anotar(self, texto):
+        self.estado["registro"] = (self.estado["registro"] + [f"{datetime.now():%d/%m %H:%M} {texto}"])[-200:]
+        self.salvar()
+
+    def config(self):
+        texto = (self.raiz / "config.js").read_text(encoding="utf-8")
+        valores = {k: float(v) for k, v in re.findall(r"^\s*(\w+):\s*([\d.]+)", texto, re.M)}
+        valores["riscoPorTrade"] = min(valores["riscoPorTrade"], RISCO_MAXIMO)
+        return valores
+
+    def conta_demo(self):
+        conta = self.mt5.account_info()
+        if conta is None:
+            raise Recusa("MetaTrader desconectado. Abra o programa e entre na conta demo.")
+        if conta.trade_mode != self.mt5.ACCOUNT_TRADE_MODE_DEMO:
+            raise Recusa("BLOQUEADO: esta não é uma conta demo.")
+        return conta
+
+    def candles(self):
+        velas = self.mt5.copy_rates_from_pos(PAR, self.mt5.TIMEFRAME_H1, 1, 12000)
+        if velas is None or not len(velas):
+            raise Recusa("Sem preços do MetaTrader.")
+        return [{"d": quando_utc(v["time"]).strftime("%Y-%m-%d %H:%M"), "o": float(v["open"]),
+                 "h": float(v["high"]), "l": float(v["low"]), "c": float(v["close"])} for v in velas]
+
+    def ultimo_fechado(self, candles, horas):
+        chaves = []
+        for k in candles[-200:]:
+            data, hora = k["d"][:10], int(k["d"][11:13])
+            chave = data if horas == 24 else f"{data} {hora // horas * horas:02d}:00"
+            if not chaves or chaves[-1] != chave:
+                chaves.append(chave)
+        if horas > 1 and int(candles[-1]["d"][11:13]) % horas != horas - 1:
+            chaves.pop()
+        return chaves[-1]
+
+    def posicoes(self):
+        return [p for p in (self.mt5.positions_get(symbol=PAR) or []) if p.magic == MAGICO]
+
+    def travas(self):
+        salvas = self.estado.get("travas", {})
+        return {nome: salvas.get(nome, padrao) for nome, (padrao, _, _) in TRAVAS.items()}
+
+    def ajustar_travas(self, pedido):
+        novas = {}
+        for nome, (_, minimo, maximo) in TRAVAS.items():
+            valor = pedido.get(nome)
+            if not isinstance(valor, (int, float)) or not minimo <= valor <= maximo:
+                raise Recusa(f"{nome}: use um número de {minimo} a {maximo}.")
+            novas[nome] = int(valor) if nome == "maxOperacoes" else float(valor)
+        self.estado["travas"] = novas
+        self.mudanca(f"Travas: até {novas['maxOperacoes']} operações, risco somado {novas['riscoTotal']}%")
+        return {}
+
+    def risco_aberto(self):
+        """Quanto se perde se todas as operações do robô baterem no stop (a partir da entrada)."""
+        total = 0.0
+        for p in self.posicoes():
+            if not p.sl:
+                raise Recusa("Há uma operação do robô sem stop. Coloque o stop ou feche antes.")
+            no_stop = self.mt5.order_calc_profit(p.type, PAR, p.volume, p.price_open, p.sl)
+            if no_stop is None:
+                raise Recusa("Não consegui calcular o risco aberto.")
+            total += max(0.0, -no_stop)
+        return total
+
+    def resultados(self):
+        """Perda no dia, na semana e desde o pico, somando só as operações do robô (em dinheiro)."""
+        tick = self.mt5.symbol_info_tick(PAR)
+        agora = quando_utc(tick.time)
+        negocios = self.mt5.history_deals_get(datetime(2020, 1, 1), agora + timedelta(days=2)) or []
+        minhas = {d.position_id for d in negocios if d.magic == MAGICO}
+        meus = sorted((d for d in negocios if d.position_id in minhas), key=lambda d: d.time)
+        aberto = sum(p.profit + p.swap for p in self.posicoes())
+        dia = agora.date()
+        semana = dia - timedelta(days=dia.weekday())
+        soma = pico = no_dia = na_semana = 0.0
+        for d in meus:
+            valor = d.profit + d.swap + d.commission
+            soma += valor
+            pico = max(pico, soma)
+            if quando_utc(d.time).date() >= semana:
+                na_semana += valor
+            if quando_utc(d.time).date() == dia:
+                no_dia += valor
+        return {"fechado": soma, "aberto": aberto,
+                "perda": {"dia": max(0, -(no_dia + aberto)), "semana": max(0, -(na_semana + aberto)),
+                          "total": max(0, pico - (soma + aberto))}}
+
+    def montar(self, pedido):
+        """Confere todas as travas e devolve a ordem pronta. Qualquer problema vira Recusa."""
+        mt5 = self.mt5
+        if not self.estado["ligado"]:
+            raise Recusa("Robô desligado.")
+        conta = self.conta_demo()
+        terminal = mt5.terminal_info()
+        if not terminal.connected:
+            raise Recusa("MetaTrader sem conexão.")
+        regra, tempo, quando = pedido.get("regra"), pedido.get("tempo"), pedido.get("quando")
+        lado = pedido.get("lado")
+        if regra not in REGRAS or tempo not in TEMPOS or lado not in (1, -1):
+            raise Recusa("Pedido inválido.")
+        if quando != self.ultimo_fechado(self.candles(), TEMPOS[tempo]):
+            raise Recusa("Sinal velho: já fechou outro candle.")
+        chave = f"{regra}|{tempo}|{quando}"
+        if chave in self.estado["enviados"]:
+            raise Recusa("Este sinal já foi enviado.")
+        travas, minhas = self.travas(), self.posicoes()
+        if len(minhas) >= travas["maxOperacoes"]:
+            raise Recusa(f"Máximo de {travas['maxOperacoes']} operações abertas.")
+        origem = self.estado.get("abertas", {})
+        if any(origem.get(str(p.ticket)) == f"{regra}|{tempo}" for p in minhas):
+            raise Recusa("Essa regra e tempo já têm uma operação aberta.")
+        contrario = mt5.ORDER_TYPE_SELL if lado > 0 else mt5.ORDER_TYPE_BUY
+        if any(p.type == contrario for p in (mt5.positions_get(symbol=PAR) or [])):
+            raise Recusa("Há uma operação aberta no sentido contrário.")
+        cfg = self.config()
+        banca, risco_pct = cfg["capital"], cfg["riscoPorTrade"]
+        perdas = self.resultados()["perda"]
+        for nome, limite in LIMITES.items():
+            if perdas[nome] >= banca * limite / 100:
+                raise Recusa(f"Limite de perda ({nome}: {limite}%) atingido.")
+
+        info, tick = mt5.symbol_info(PAR), mt5.symbol_info_tick(PAR)
+        preco = tick.ask if lado > 0 else tick.bid
+        spread = (tick.ask - tick.bid) / PIP
+        if spread > SPREAD_MAXIMO:
+            raise Recusa(f"Spread alto agora ({spread:.1f} pips).")
+        stop, alvo, ref = float(pedido["stop"]), float(pedido["alvo"]), float(pedido["entrada"])
+        if not all(map(math.isfinite, (stop, alvo, ref))):
+            raise Recusa("Pedido inválido.")
+        if not (lado * (preco - stop) > 0 and lado * (alvo - preco) > 0 and lado * (ref - stop) > 0):
+            raise Recusa("O preço já passou do stop ou do alvo.")
+        if not 5 * PIP <= abs(preco - stop) <= 500 * PIP:
+            raise Recusa("Distância do stop fora do aceitável.")
+        if abs(preco - ref) > 0.25 * abs(ref - stop):
+            raise Recusa("O preço se afastou demais do sinal.")
+
+        tipo = mt5.ORDER_TYPE_BUY if lado > 0 else mt5.ORDER_TYPE_SELL
+        perda_lote = mt5.order_calc_profit(tipo, PAR, 1.0, preco, stop)
+        ganho_lote = mt5.order_calc_profit(tipo, PAR, 1.0, preco, alvo)
+        if not perda_lote or perda_lote >= 0:
+            raise Recusa("Não consegui calcular o risco.")
+        risco = min(banca, conta.equity) * risco_pct / 100
+        # sempre arredonda para BAIXO: nunca arriscar mais que o definido
+        passos = math.floor(risco / -perda_lote / info.volume_step + 1e-9)
+        lote = round(passos * info.volume_step, 2)
+        if lote < info.volume_min:
+            raise Recusa(f"Com essa banca o lote mínimo arriscaria mais que {risco_pct}%. Não envio.")
+        lote = min(lote, info.volume_max)
+        somado = self.risco_aberto() - perda_lote * lote
+        if somado > banca * travas["riscoTotal"] / 100 + 0.005:
+            raise Recusa(f"O risco somado passaria de {travas['riscoTotal']}% da banca.")
+        enchimento = (mt5.ORDER_FILLING_FOK if info.filling_mode & 1 else
+                      mt5.ORDER_FILLING_IOC if info.filling_mode & 2 else mt5.ORDER_FILLING_RETURN)
+        ordem = {"action": mt5.TRADE_ACTION_DEAL, "symbol": PAR, "volume": lote, "type": tipo,
+                 "price": preco, "sl": round(stop, info.digits), "tp": round(alvo, info.digits),
+                 "deviation": 10, "magic": MAGICO, "comment": "candle-lab",
+                 "type_time": mt5.ORDER_TIME_GTC, "type_filling": enchimento}
+        resumo = {"preco": preco, "stop": ordem["sl"], "alvo": ordem["tp"], "lote": lote,
+                  "perda": round(-perda_lote * lote, 2), "ganho": round(ganho_lote * lote, 2)}
+        return chave, ordem, resumo
+
+    def algo(self, ligar):
+        self.conta_demo()
+        if bool(self.mt5.terminal_info().trade_allowed) != ligar:
+            self.atalho(self.mt5.terminal_info().path)
+            if bool(self.mt5.terminal_info().trade_allowed) != ligar:
+                raise Recusa("Não consegui pelo painel. No MetaTrader, clique em 'Algo Trading' (Ctrl+E).")
+            self.anotar("Algo Trading LIGADO" if ligar else "Algo Trading desligado")
+        return {}
+
+    def automatico(self, pedido):
+        regra, tempo, ligado = pedido.get("regra"), pedido.get("tempo"), bool(pedido.get("ligado"))
+        if regra not in (*REGRAS, "todas") or tempo not in FILTROS_TEMPO:
+            raise Recusa("Pedido inválido.")
+        if ligado:
+            self.conta_demo()
+            if not self.estado["ligado"]:
+                raise Recusa("Ligue o robô antes.")
+        self.auto = self.estado["auto"] = {"ligado": ligado, "regra": regra, "tempo": tempo}
+        if ligado:
+            self.comecar_teste()
+        self.conferencia = {"quando": "", "texto": "Aguardando a primeira conferência." if ligado else "Automático desligado."}
+        self.anotar(f"Automático {'LIGADO' if ligado else 'desligado'}: {regra}, {tempo}")
+        return {}
+
+    def conferir(self):
+        """Modo automático: roda sozinho, sem precisar da página aberta."""
+        if not self.auto["ligado"]:
+            return
+        agora = f"{datetime.now():%d/%m %H:%M:%S}"
+
+        def dizer(texto):
+            self.conferencia = {"quando": agora, "texto": texto}
+
+        self.conta_demo()
+        if not self.mt5.terminal_info().trade_allowed:
+            return dizer("Parado: o Algo Trading está desligado no MetaTrader.")
+        tick = self.mt5.symbol_info_tick(PAR)
+        anterior, self.ultimo_tick = self.ultimo_tick, (tick.time, tick.bid, tick.ask)
+        if anterior is None or anterior == self.ultimo_tick:
+            return dizer("Esperando o preço se mexer (mercado fechado ou robô recém-aberto).")
+        cfg = self.config()
+        sinais = [s for s in sinais_atuais(self.candles(), cfg)
+                  if self.auto["regra"] in ("todas", s["regra"]) and s["tempo"] in FILTROS_TEMPO[self.auto["tempo"]]]
+        motivos = []
+        for s in sinais:
+            try:
+                self.confirmar({**s, "auto": True})
+            except Recusa as e:
+                motivos.append(f"{s['tempo']} {s['regra']}: {e}")
+        dizer(" | ".join(motivos) if motivos else "Ordem enviada." if sinais else "Sem sinal novo.")
+
+    def comecar_teste(self):
+        """Um teste só: o placar conta desde a primeira vez que o automático foi ligado."""
+        if "teste" not in self.estado:
+            self.estado["teste"] = {"desde": self.mt5.symbol_info_tick(PAR).time, "inicio": f"{datetime.now():%d/%m/%Y}"}
+            self.anotar("Teste começou")
+
+    def mudanca(self, texto):
+        """Mudanças ficam datadas, sem zerar o placar."""
+        if "teste" in self.estado:
+            self.estado.setdefault("mudancas", []).append(f"{datetime.now():%d/%m/%Y} {texto}")
+        self.anotar(texto)
+
+    def conferir_ajustes(self):
+        atual, antes = self.config(), self.estado.get("config")
+        if atual != antes:
+            self.estado["config"] = atual
+            for nome in atual:
+                if antes and antes.get(nome) != atual[nome]:
+                    self.mudanca(f"config.js: {nome} de {antes.get(nome)} para {atual[nome]}")
+            self.salvar()
+
+    def resumo(self):
+        """Números do teste, só com as operações do robô já encerradas."""
+        desde = self.estado.get("teste", {}).get("desde")
+        ops = [] if desde is None else sorted(
+            (o for o in self.encerradas(None) if o["robo"] and o["quando"] >= desde), key=lambda o: o["quando"])
+        ganho = sum(o["resultado"] for o in ops if o["resultado"] > 0)
+        perda = -sum(o["resultado"] for o in ops if o["resultado"] < 0)
+        soma = pico = queda = 0.0
+        dias = {}
+        for o in ops:
+            soma += o["resultado"]
+            pico = max(pico, soma)
+            queda = max(queda, pico - soma)
+            d = dias.setdefault(quando_utc(o["quando"]).strftime("%d/%m"), [0, 0.0])
+            d[0] += 1
+            d[1] += o["resultado"]
+        return {"operacoes": len(ops), "acertos": 100 * sum(o["resultado"] > 0 for o in ops) / len(ops) if ops else 0,
+                "resultado": soma, "queda": 100 * queda / self.config()["capital"],
+                "fator": ganho / perda if perda else None,
+                "dias": [{"dia": d, "operacoes": n, "resultado": v} for d, (n, v) in list(dias.items())[::-1][:14]]}
+
+    def confirmar(self, pedido):
+        if pedido.get("auto") and not (self.auto["ligado"] and self.auto["regra"] in ("todas", pedido.get("regra"))
+                                       and pedido.get("tempo") in FILTROS_TEMPO[self.auto["tempo"]]):
+            raise Recusa("Automático desligado para esta regra.")
+        chave, ordem, resumo = self.montar(pedido)
+        if not self.mt5.terminal_info().trade_allowed:
+            raise Recusa("Ligue o botão 'Algo Trading' no MetaTrader.")
+        self.conta_demo()  # confere de novo no último instante
+        # marca antes de enviar: se algo falhar no meio, não repete
+        self.estado["enviados"] = (self.estado["enviados"] + [chave])[-500:]
+        self.salvar()
+        r = self.mt5.order_send(ordem)
+        if r is None or r.retcode != self.mt5.TRADE_RETCODE_DONE:
+            motivo = self.mt5.last_error() if r is None else f"{r.retcode} {r.comment}"
+            self.anotar(f"RECUSADA pela corretora: {chave} ({motivo})")
+            raise Recusa(f"A ordem não foi aceita: {motivo}")
+        self.estado.setdefault("abertas", {})[str(r.order)] = f"{pedido['regra']}|{pedido['tempo']}"
+        self.anotar(f"ENVIADA{' (automático)' if pedido.get('auto') else ''} {'compra' if pedido['lado'] > 0 else 'venda'} {resumo['lote']} a {r.price}: {chave}")
+        return resumo
+
+    def fechar(self, ticket):
+        self.conta_demo()
+        mt5 = self.mt5
+        for p in self.posicoes():
+            if p.ticket != ticket:
+                continue
+            compra = p.type == mt5.ORDER_TYPE_BUY
+            tick, info = mt5.symbol_info_tick(PAR), mt5.symbol_info(PAR)
+            r = mt5.order_send({
+                "action": mt5.TRADE_ACTION_DEAL, "symbol": PAR, "volume": p.volume, "position": p.ticket,
+                "type": mt5.ORDER_TYPE_SELL if compra else mt5.ORDER_TYPE_BUY,
+                "price": tick.bid if compra else tick.ask, "deviation": 20, "magic": MAGICO,
+                "type_time": mt5.ORDER_TIME_GTC,
+                "type_filling": mt5.ORDER_FILLING_FOK if info.filling_mode & 1 else
+                mt5.ORDER_FILLING_IOC if info.filling_mode & 2 else mt5.ORDER_FILLING_RETURN})
+            if r is None or r.retcode != mt5.TRADE_RETCODE_DONE:
+                raise Recusa("Não consegui fechar. Feche pelo MetaTrader.")
+            self.anotar(f"FECHADA a pedido: posição {ticket}")
+            return
+        raise Recusa("Posição não encontrada.")
+
+    def abertas(self):
+        out = []
+        for p in self.mt5.positions_get() or []:  # todas, inclusive as feitas à mão
+            lado = 1 if p.type == self.mt5.ORDER_TYPE_BUY else -1
+            cor, texto = status_aberta(lado, p.price_open, p.price_current, p.sl)
+            out.append({"ticket": p.ticket, "par": p.symbol, "lado": lado, "lote": p.volume,
+                        "preco": p.price_open, "stop": p.sl, "alvo": p.tp, "resultado": p.profit,
+                        "robo": p.magic == MAGICO, "cor": cor, "status": texto})
+        return out
+
+    def encerradas(self, limite=15):
+        tick = self.mt5.symbol_info_tick(PAR)
+        negocios = self.mt5.history_deals_get(datetime(2020, 1, 1), quando_utc(tick.time) + timedelta(days=2)) or []
+        abertas = {p.ticket for p in self.mt5.positions_get() or []}
+        grupos = {}
+        for d in negocios:
+            if d.position_id and d.position_id not in abertas:
+                grupos.setdefault(d.position_id, []).append(d)
+        out = []
+        for ds in grupos.values():
+            ds.sort(key=lambda d: d.time)
+            valor = sum(d.profit + d.swap + d.commission for d in ds)
+            cor, texto = (("verde", "Ganho") if valor > 0 else
+                          ("vermelho", "Perda") if valor < 0 else ("amarelo", "Zero a zero"))
+            out.append({"par": ds[0].symbol, "lado": 1 if ds[0].type == self.mt5.ORDER_TYPE_BUY else -1,
+                        "lote": ds[0].volume, "resultado": valor, "quando": ds[-1].time,
+                        "robo": ds[0].magic == MAGICO, "cor": cor, "status": texto})
+        return sorted(out, key=lambda o: o["quando"], reverse=True)[:limite]
+
+    def painel(self):
+        conta = self.conta_demo()
+        self.conferir_ajustes()
+        cfg = self.config()
+        banca, risco = cfg["capital"], cfg["riscoPorTrade"]
+        return {"ligado": self.estado["ligado"], "auto": self.auto, "travas": self.travas(),
+                "conectado": bool(self.mt5.terminal_info().connected), "conta": conta.login,
+                "saldo": conta.equity, "banca": banca, "risco": risco, "limites": LIMITES,
+                "algo": bool(self.mt5.terminal_info().trade_allowed),
+                "resultados": self.resultados(), "registro": self.estado["registro"][::-1][:30],
+                "posicoes": self.abertas(), "encerradas": self.encerradas(),
+                "conferencia": self.conferencia, "teste": self.estado.get("teste"), "resumo": self.resumo(),
+                "mudancas": self.estado.get("mudancas", [])[::-1][:20]}
+
+
+ARQUIVOS = {"/config.js", "/app/estilo.css", "/app/motor.js", "/app/estrategias.js", "/app/tela.js",
+            "/app/operar.js", "/dados/precos.js"}
+TIPOS = {".js": "text/javascript", ".css": "text/css", ".html": "text/html"}
+
+
+def manter_acordado(sim):
+    """Com o automático ligado, impede o Windows de dormir (a tela ainda pode apagar)."""
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if sim else 0x80000000)
+
+
+def servidor(robo, porta=PORTA):
+    token = secrets.token_urlsafe(32)
+    hosts = {f"127.0.0.1:{porta}", f"localhost:{porta}"}
+
+    class Pedido(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def responder(self, codigo, corpo, tipo="application/json"):
+            dados = corpo if isinstance(corpo, bytes) else json.dumps(corpo).encode()
+            self.send_response(codigo)
+            self.send_header("Content-Type", f"{tipo}; charset=utf-8")
+            self.send_header("Content-Length", str(len(dados)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Frame-Options", "DENY")
+            self.end_headers()
+            self.wfile.write(dados)
+
+        def api(self, acao):
+            # outra página aberta no navegador não conhece o código, então não consegue mandar ordem
+            if not secrets.compare_digest(self.headers.get("X-Token", ""), token):
+                return self.responder(403, {"erro": "Recarregue a página."})
+            try:
+                self.responder(200, acao())
+            except Recusa as e:
+                self.responder(409, {"erro": str(e)})
+            except Exception as e:
+                self.responder(500, {"erro": f"Erro no robô: {e}"})
+
+        def do_GET(self):
+            if self.headers.get("Host") not in hosts:
+                return self.responder(403, {"erro": "host"})
+            caminho = self.path.split("?")[0]
+            if caminho == "/api/painel":
+                return self.api(robo.painel)
+            if caminho == "/api/precos":
+                return self.api(robo.candles)
+            if caminho == "/dados/precos.js":
+                try:
+                    dados = {"par": PAR, "atualizado": f"{datetime.now():%d/%m/%Y %H:%M}", "candles": robo.candles()}
+                    return self.responder(200, ("window.PRECOS=" + json.dumps(dados) + ";").encode(), "text/javascript")
+                except Recusa:
+                    pass  # sem MetaTrader: usa o arquivo gravado
+            if caminho in ("/", "/ABRIR.html"):
+                html = (robo.raiz / "ABRIR.html").read_text(encoding="utf-8")
+                html = html.replace("<head>", f'<head><script>window.ROBO_TOKEN="{token}"</script>', 1)
+                return self.responder(200, html.encode(), "text/html")
+            arquivo = robo.raiz / caminho.lstrip("/")
+            if caminho in ARQUIVOS and arquivo.is_file():
+                return self.responder(200, arquivo.read_bytes(), TIPOS[arquivo.suffix])
+            self.responder(404, {"erro": "não encontrado"})
+
+        def do_POST(self):
+            if self.headers.get("Host") not in hosts:
+                return self.responder(403, {"erro": "host"})
+            try:
+                corpo = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 5000)) or b"{}")
+            except ValueError:
+                return self.responder(400, {"erro": "pedido inválido"})
+
+            def ligar():
+                robo.estado["ligado"] = bool(corpo.get("ligado"))
+                if not robo.estado["ligado"]:
+                    robo.auto["ligado"] = False
+                    robo.estado["auto"] = robo.auto
+                robo.anotar("Robô ligado" if robo.estado["ligado"] else "Robô DESLIGADO")
+                return {}
+
+            acoes = {"/api/simular": lambda: robo.montar(corpo)[2],
+                     "/api/confirmar": lambda: robo.confirmar(corpo),
+                     "/api/fechar": lambda: robo.fechar(corpo.get("ticket")) or {},
+                     "/api/ligar": ligar,
+                     "/api/algo": lambda: robo.algo(bool(corpo.get("ligar"))),
+                     "/api/auto": lambda: robo.automatico(corpo),
+                     "/api/travas": lambda: robo.ajustar_travas(corpo)}
+            if self.path not in acoes:
+                return self.responder(404, {"erro": "não encontrado"})
+            self.api(acoes[self.path])
+
+    class Servidor(HTTPServer):
+        allow_reuse_address = False  # no Windows, evita dois robôs na mesma porta
+        proxima = 0.0
+
+        # chamado pelo próprio servidor a cada meio segundo, na mesma linha de execução dos pedidos
+        def service_actions(self):
+            if time.monotonic() < self.proxima:
+                return
+            self.proxima = time.monotonic() + INTERVALO
+            manter_acordado(robo.auto["ligado"])
+            try:
+                robo.conferir()
+            except Recusa as e:
+                robo.conferencia = {"quando": f"{datetime.now():%d/%m %H:%M}", "texto": str(e)}
+                robo.mt5.initialize()  # tenta reconectar se o MetaTrader foi reaberto
+            except Exception as e:
+                robo.conferencia = {"quando": f"{datetime.now():%d/%m %H:%M}", "texto": f"Erro: {e}"}
+
+    return Servidor(("127.0.0.1", porta), Pedido), token
+
+
+def main():
+    import MetaTrader5 as mt5
+    if not mt5.initialize() or not mt5.symbol_select(PAR, True):
+        sys.exit(f"Não consegui falar com o MetaTrader 5. {mt5.last_error()}")
+    endereco = f"http://127.0.0.1:{PORTA}/"
+    try:
+        http, _ = servidor(Robo(mt5))
+    except OSError:
+        webbrowser.open(endereco)
+        print("O painel já está rodando em outra janela.")
+        return
+    print(f"Painel em {endereco}\nO robô roda nesta janela, com ou sem a página aberta. Para encerrar, feche-a.")
+    webbrowser.open(endereco)
+    try:
+        http.serve_forever()
+    finally:
+        mt5.shutdown()
+
+
+if __name__ == "__main__":
+    main()

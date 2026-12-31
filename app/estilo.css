@@ -22,6 +22,25 @@ th,td{text-align:right;padding:2px 0}th{color:#8b98a9;font-weight:400}th:first-c
 .rolar{overflow-x:auto}
 .selo{color:#e8b84a;border:1px solid #e8b84a;border-radius:4px;padding:1px 6px;margin-left:6px;letter-spacing:0}
 .velho td{opacity:.45}
+#abas{margin:10px 0 0}
+#abaOperar{display:grid;gap:12px;margin-top:12px}
+#abaOperar[hidden]{display:none}
+.proposta{border-top:1px solid #1d2633;padding:8px 0}
+button.acao{background:#26d07c;color:#06120c;font-weight:600;border:0;border-radius:5px;padding:6px 14px;margin-top:6px;cursor:pointer}
+button.acao:disabled{opacity:.5}
+#cartoes,.cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.cartao{background:#0a0e14;border:1px solid #2a3647;border-left:4px solid #66758a;border-radius:6px;padding:8px 10px}
+.cartao small{display:block;text-transform:uppercase;letter-spacing:1px}
+.cartao b{font-size:15px}
+.cartao.bom{border-left-color:#26d07c}.cartao.atencao{border-left-color:#e8b84a}.cartao.ruim{border-left-color:#ff5c6c}
+#comandos button{margin-right:8px}
+.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;border-top:1px solid #1d2633;padding-top:10px}
+.linha select{width:auto}
+.linha button,.linha label{margin:0}
+.linha input{width:70px}
+.status{display:inline-flex;gap:6px;align-items:center;font-weight:600;margin-right:8px}
+.bola{width:12px;height:12px;border-radius:50%;display:inline-block}
+.bola.verde{background:#26d07c}.bola.amarelo{background:#e8d24a}.bola.laranja{background:#ff9a3c}.bola.vermelho{background:#ff5c6c}
 canvas{width:100%;height:440px;display:block}
 .legenda{display:flex;gap:16px;flex-wrap:wrap;color:#8b98a9;font-size:12px;margin-top:6px}
 .amarelo{color:#e8b84a}.azul{color:#4aa8ff}

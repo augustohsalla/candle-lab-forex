@@ -12,6 +12,8 @@
   <div id="ticker"></div>
   <label class="botao">Abrir meu CSV<input id="arquivo" type="file" accept=".csv,.txt" hidden></label>
 </header>
+<nav id="abas"><button data-aba="analise" class="ativo">Análise</button><button data-aba="operar">Operar (demo)</button></nav>
+<div id="abaAnalise">
 <p id="aviso"></p>
 <section class="painel" id="sinais" hidden>
   <h2>Sinais <span class="selo">ESTUDO · nenhuma regra aprovada</span></h2>
@@ -48,10 +50,35 @@
     </section>
   </aside>
 </main>
+</div>
+<div id="abaOperar" hidden>
+  <section class="painel"><h2>Robô <span class="selo">SOMENTE DEMO · conta real bloqueada</span></h2><div id="estadoRobo"></div>
+    <div id="cartoes"></div>
+    <div id="comandos"></div>
+    <div id="travas" class="linha">
+      <b>Travas</b>
+      <label>Operações ao mesmo tempo <input id="maxOperacoes" type="number" min="1" max="10" step="1"></label>
+      <label>Risco somado máximo (% da banca) <input id="riscoTotal" type="number" min="0.5" max="3" step="0.5"></label>
+      <span id="travasBotao"></span>
+    </div>
+    <div id="automatico" class="linha">
+      <b>Modo automático</b>
+      <select id="autoRegra"></select>
+      <select id="autoTempo"><option>1h e 4h</option><option>1h</option><option>4h</option><option>diário</option><option>todos</option></select>
+      <span id="autoBotao"></span>
+      <small>Envia sozinho na demo. Roda pela janela preta, mesmo com esta página fechada.</small>
+    </div><p id="retorno" class="amarelo"></p></section>
+  <section class="painel"><h2>Teste em andamento</h2><div id="teste"></div><div id="resumoCiclo" class="cartoes"></div><div id="dias"></div><div id="mudancas"></div></section>
+  <section class="painel"><h2>Aguardando sua confirmação</h2><div id="propostas"></div></section>
+  <section class="painel"><h2>Operações abertas</h2><div id="abertas"></div></section>
+  <section class="painel"><h2>Operações encerradas</h2><div id="encerradas"></div></section>
+  <section class="painel"><h2>Registro</h2><div id="registro"></div></section>
+</div>
 <script src="config.js"></script>
 <script src="app/motor.js"></script>
 <script src="dados/precos.js"></script>
 <script src="app/estrategias.js"></script>
 <script src="app/tela.js"></script>
+<script src="app/operar.js"></script>
 </body>
 </html>

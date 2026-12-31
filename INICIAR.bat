@@ -45,7 +45,8 @@ goto precos
 
 :abrir
 echo Abrindo o painel...
-start "" ABRIR.html
+%PY% robo.py
+if errorlevel 1 (pause & exit /b 1)
 exit /b 0
 
 :desistir

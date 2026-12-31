@@ -2,21 +2,21 @@
 
 O Candle Lab Forex é um painel simples para analisar o EUR/USD: com dois cliques, ele baixa os preços de uma conta demo do MetaTrader 5, mostra o gráfico em 1 hora, 4 horas e diário, aponta os sinais de três regras de entrada com stop e alvo, testa cada regra nos preços carregados e calcula o tamanho da operação conforme o risco escolhido. Serve para estudar e decidir com mais critério, sem precisar saber programar.
 
-> Não envia ordens e não promete lucro. Nenhuma das regras atuais foi aprovada nos testes: os sinais são para estudo e conta demo.
+> Envia ordens só em conta demo (confirmadas por você ou no modo automático) e não promete lucro. Nenhuma das regras atuais foi aprovada nos testes: os sinais são para estudo e conta demo.
 
 ## O que faz hoje
 - **Baixa os preços** do EUR/USD pelo MetaTrader 5 (conta demo).
-- **Mostra o gráfico** em 1 hora, 4 horas e diário.
+- **Mostra o gráfico** em 1 hora, 4 horas e diário, atualizando sozinho com a janela preta aberta.
 - **Aponta sinais** de três regras, com preço, stop e alvo:
   1. preço cruza a média de 50;
   2. a mesma, só a favor da média de 200 do diário;
   3. rompimento da máxima ou mínima de ontem, a favor da média de 200.
 - **Testa cada regra** nos preços carregados: operações, acertos, resultado, pior queda e fator de lucro.
 - **Calcula o tamanho da operação** para arriscar só o percentual definido.
+- **Opera na demo:** na aba "Operar (demo)" você vê o estado em cartões e confirma cada proposta, ou liga o modo automático.
 
 ## O que não faz
-- Não opera sozinho nem se conecta a dinheiro real.
-- Não atualiza os preços com o painel aberto: é preciso rodar o `INICIAR.bat` de novo.
+- Não opera em conta real: ela é bloqueada. O modo automático vem desligado e só vale na demo.
 - Não manda aviso no celular.
 - O teste não considera o juro de virar a noite (swap) nem a variação do spread.
 
@@ -72,7 +72,10 @@ Uma regra só deixa de ser "estudo" se cumprir os critérios de [Regras](docs/RE
 | `INICIAR.bat` | instala, atualiza os preços e abre o painel |
 | `ABRIR.html` | o painel |
 | `config.js` | seus ajustes |
-| `app/` | o programa |
+| `app/` | a tela |
+| `robo.py` | o robô: serve o painel e envia ordens na demo |
+| `estrategias.py` | as três regras para o robô |
+| `atualizar.py` | baixa os preços |
 | `dados/` | preços baixados (não vão para o GitHub) |
 | `docs/` | guia e regras |
 | `.claude/skills/` | habilidades para o Claude |

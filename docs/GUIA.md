@@ -1,6 +1,6 @@
 # Guia do Candle Lab
 
-Painel para analisar o EUR/USD: mostra o gráfico, os sinais de três regras, o teste de cada uma e calcula o tamanho da operação pelo risco. Ele **não envia ordens**.
+Painel para analisar o EUR/USD: mostra o gráfico, os sinais de três regras, o teste de cada uma e calcula o tamanho da operação pelo risco. Ele só envia ordens em **conta demo**, com a sua confirmação ou no modo automático.
 
 ## Instalação (uma vez)
 Precisa de Windows 10 ou 11 e internet.
@@ -14,9 +14,23 @@ Precisa de Windows 10 ou 11 e internet.
 ## Uso no dia a dia
 1. Abra o MetaTrader 5 (conta demo conectada).
 2. Dois cliques em **INICIAR.bat**. Ele baixa os preços e abre o painel.
-3. Para preços novos, rode de novo.
+3. A tela se atualiza sozinha enquanto a janela preta estiver aberta; não precisa apertar F5.
 
 Só quer olhar sem atualizar? Abra o **ABRIR.html**. Sem preços baixados, ele mostra dados inventados.
+
+## Operar na demo
+1. Abra pelo **INICIAR.bat** e deixe a janela preta aberta.
+2. Ligue o **Algo Trading**: botão no painel, ou Ctrl+E no MetaTrader.
+3. No painel, abra a aba **Operar (demo)**. Quando houver sinal no último candle fechado, aparece a proposta com entrada, stop, alvo, lote, perda e ganho possíveis.
+4. Para enviar, clique em **Enviar na demo** e clique de novo para confirmar.
+
+**Cores das operações:** verde = a favor ou stop já protegendo a entrada; amarelo = perto da entrada; laranja = andou mais de 40% até o stop; vermelho = perto do stop ou sem stop. Nas encerradas, verde é ganho e vermelho é perda.
+
+**Modo automático:** escolha a regra e o tempo e ligue. Ele envia sozinho enquanto a janela preta estiver aberta, mesmo com a página fechada, e continua ligado se o robô for reaberto. O computador não dorme enquanto estiver ligado.
+
+**Teste em andamento:** um placar só (operações, acertos, resultado, pior queda), contado desde que o automático foi ligado pela primeira vez. Mudanças de travas e do config.js ficam anotadas com a data, sem zerar.
+
+Travas ajustáveis na tela: operações ao mesmo tempo (1 a 10) e risco somado das abertas (0,5% a 3%). Fixas: só conta demo, uma por regra e tempo, sem operações em sentidos opostos, risco de até 0,5% da `capital` do config.js, parada com perda de 1,5% no dia, 3% na semana ou 10% no total, e spread de até 2 pips. O stop e o alvo ficam no MetaTrader mesmo se o painel for fechado.
 
 ## O que tem na tela
 | Parte | O que mostra |

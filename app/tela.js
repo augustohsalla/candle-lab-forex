@@ -4,7 +4,7 @@
   const TEMPOS = [[1, '1 hora'], [4, '4 horas'], [24, 'Diário']];
   let base = P ? P.candles : Motor.exemplo(9000), tempo = 1, regra = Estrategias.LISTA[0];
   let nome = P ? `${P.par} · atualizado em ${P.atualizado}` : 'DADOS DE EXEMPLO (inventados)', demo = !P;
-  let candles, res, media, ctx;
+  let candles, res, media, ctx, nomeRobo = nome;
   const num = (x, c = 2) => x.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
   const temHora = () => base[0].d.length > 10 && Motor.agrupar(base, 1) !== null;
   const doTempo = h => (temHora() && Estrategias.fechados(base, h)) || base;
@@ -143,6 +143,13 @@
     base = lidos; tempo = 1; nome = f.name; demo = false; sinais(); atualizar();
   });
   window.addEventListener('resize', desenhar);
+  // preços novos vindos do robô (não mexe num arquivo CSV aberto à mão)
+  window.addEventListener('precos', e => {
+    if (!P || nome !== nomeRobo) return;
+    base = e.detail;
+    nome = nomeRobo = `${P.par} · atualizado em ${new Date().toLocaleString('pt-BR')}`;
+    sinais(); atualizar();
+  });
   sinais();
   atualizar();
 })();

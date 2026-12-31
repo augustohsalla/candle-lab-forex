@@ -35,7 +35,7 @@ Precisa de Windows 10 ou 11 e internet.
 3. Quando pedir, crie uma **conta demo** no MetaTrader 5 (**Arquivo → Abrir uma conta → MetaQuotes**).
 4. O painel abre no navegador.
 
-**Nos outros dias:** abra o MetaTrader 5 e dê dois cliques em **INICIAR.bat**.
+**Nos outros dias:** dê dois cliques em **INICIAR.bat**. Ele abre o MetaTrader 5 se estiver fechado.
 
 **No painel, aba de análise:** escolha a regra e o tempo, veja os sinais e o teste, e calcule o lote no quadro "Tamanho da operação".
 

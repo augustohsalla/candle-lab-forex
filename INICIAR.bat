@@ -22,8 +22,8 @@ if errorlevel 1 goto erro_pip
 :metatrader
 rem QR code do celular; se falhar, o painel mostra so o endereco
 %PY% -c "import segno" >nul 2>&1 || %PY% -m pip install segno
-if exist "%ProgramFiles%\MetaTrader 5\terminal64.exe" goto precos
-if exist "%APPDATA%\MetaTrader 5\terminal64.exe" goto precos
+if exist "%ProgramFiles%\MetaTrader 5\terminal64.exe" goto abrir_meta
+if exist "%APPDATA%\MetaTrader 5\terminal64.exe" goto abrir_meta
 echo Baixando o instalador do MetaTrader 5 (site oficial)...
 curl -fL -o "%TEMP%\mt5setup.exe" https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe
 if errorlevel 1 goto erro_mt5
@@ -33,6 +33,15 @@ echo Abra o MetaTrader 5 e crie a conta DEMO:
 echo Arquivo, Abrir uma conta, MetaQuotes, conta demo.
 echo Quando a conta estiver conectada, volte aqui e aperte uma tecla.
 pause >nul
+goto precos
+
+:abrir_meta
+rem se o MetaTrader estiver fechado, abre
+tasklist /fi "imagename eq terminal64.exe" | find /i "terminal64.exe" >nul && goto precos
+echo Abrindo o MetaTrader 5...
+if exist "%ProgramFiles%\MetaTrader 5\terminal64.exe" (start "" "%ProgramFiles%\MetaTrader 5\terminal64.exe") else start "" "%APPDATA%\MetaTrader 5\terminal64.exe"
+rem espera ele conectar na conta
+timeout /t 10 /nobreak >nul
 
 :precos
 echo Baixando os precos...

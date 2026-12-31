@@ -12,15 +12,14 @@ Precisa de Windows 10 ou 11 e internet.
 5. O painel abre no navegador.
 
 ## Uso no dia a dia
-1. Abra o MetaTrader 5 (conta demo conectada).
-2. Dois cliques em **INICIAR.bat**. Ele baixa os preços e abre o painel.
-3. A tela se atualiza sozinha enquanto a janela preta estiver aberta; não precisa apertar F5.
+1. Dois cliques em **INICIAR.bat**. Ele abre o MetaTrader 5 (se estiver fechado), baixa os preços e abre o painel.
+2. A tela se atualiza sozinha enquanto a janela preta estiver aberta; não precisa apertar F5.
 
 Só quer olhar sem atualizar? Abra o **ABRIR.html**. Sem preços baixados, ele mostra dados inventados.
 
 ## Operar na demo, passo a passo
-1. Abra o MetaTrader 5 na conta demo.
-2. Dois cliques em **INICIAR.bat** e deixe a janela preta aberta.
+1. Dois cliques em **INICIAR.bat** e deixe a janela preta aberta.
+2. Confira se o MetaTrader 5, que ele abre, está na conta demo.
 3. No painel, abra a aba **Operar (demo)**.
 4. Confira os cartões: MetaTrader **Conectado**, conta **DEMO**, **Algo Trading** e **Robô** ligados. Se o Algo Trading estiver desligado, clique em **Ligar Algo Trading**.
 5. Confira as travas (operações ao mesmo tempo e risco somado) e salve se mudar.

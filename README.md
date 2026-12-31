@@ -1,92 +1,91 @@
 # Candle Lab Forex
 
-O Candle Lab Forex é um painel simples para analisar o EUR/USD: com dois cliques, ele baixa os preços de uma conta demo do MetaTrader 5, mostra o gráfico em 1 hora, 4 horas e diário, aponta os sinais de três regras de entrada com stop e alvo, testa cada regra nos preços carregados e calcula o tamanho da operação conforme o risco escolhido. Serve para estudar e decidir com mais critério, sem precisar saber programar.
+Painel para acompanhar o mercado de forex e treinar em **conta demo** do MetaTrader 5, sem precisar saber programar. Com dois cliques ele abre o MetaTrader, baixa os preços e mostra gráficos, sinais, operações e resultados.
 
-> Envia ordens só em conta demo (confirmadas por você, no modo automático ou no modo treino) e não promete lucro. Nenhuma das regras atuais foi aprovada nos testes: os sinais são para estudo e conta demo.
+> **Só opera em conta demo. Não promete lucro.** Nenhuma das três regras de entrada foi aprovada nos testes com histórico: os sinais são para estudo.
 
-## O que faz hoje
-- **Baixa os preços** do EUR/USD pelo MetaTrader 5 (conta demo).
-- **Mostra o gráfico** em 1 hora, 4 horas e diário, atualizando sozinho com a janela preta aberta.
-- **Aponta sinais** de três regras, com preço, stop e alvo:
-  1. preço cruza a média de 50;
-  2. a mesma, só a favor da média de 200 do diário;
-  3. rompimento da máxima ou mínima de ontem, a favor da média de 200.
-- **Testa cada regra** nos preços carregados: operações, acertos, resultado, pior queda e fator de lucro.
-- **Calcula o tamanho da operação** para arriscar só o percentual definido.
-- **Opera na demo:** na aba "Operar (demo)" você vê o estado em cartões e confirma cada proposta, ou liga o modo automático.
-- **Acompanha o teste:** um placar com operações, acertos, resultado e pior queda, e cartões com o que está aberto.
-- **Modo treino:** abre muitas operações curtas na demo (candle de 1 min, até 5 abertas), só para ver o robô trabalhando. Tem placar separado e não é uma estratégia.
-- **Sete pares:** gráfico e sinais de EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CAD, USD/CHF e NZD/USD, mais uma aba com todos lado a lado.
-- **Negociações e diário:** tabela das operações rolando, curva de resultado, resultado por par e hora, e anotações.
-- **Relógio das sessões:** Ásia, Londres e Nova York.
-- **Abre no celular:** com senha e QR code, pela sua rede Tailscale.
+## O que ele faz
+| Aba | Para quê |
+|---|---|
+| **Análise** | Gráfico em 1h, 4h e diário, sinais com stop e alvo, teste da regra nos preços carregados e cálculo do tamanho da operação |
+| **Mercado** | Sete pares lado a lado: preço, variação do dia, tendência, oscilação, spread e sinais |
+| **Operar (demo)** | Ligar o robô, confirmar propostas ou deixar no automático, ajustar travas, placar do teste e modo treino |
+| **Negociações** | O que está aberto e o que encerrou, com status, stop, alvo, resultado e botão para fechar |
+| **Diário** | Curva de resultado, resultado por par e por hora, e suas anotações |
 
-## O que não faz
-- Não opera em conta real: ela é bloqueada. Os modos automático e treino vêm desligados e só valem na demo.
-- Não manda aviso no celular (mas dá para [abrir o painel pelo celular](docs/GUIA.md)).
-- O teste não considera o juro de virar a noite (swap) nem a variação do spread.
+Também tem relógio das sessões (Ásia, Londres, Nova York) e **acesso pelo celular** com senha e QR code.
 
-## Como usar
+**Pares:** EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CAD, USD/CHF e NZD/USD.
+
+**As três regras**
+1. Preço cruza a média de 50.
+2. A mesma, só a favor da média de 200 do diário.
+3. Rompimento da máxima ou mínima de ontem, a favor da média de 200.
+
+**Dois jeitos de operar na demo**
+- **Teste:** as três regras em EUR/USD, com risco limitado. É o que vale para avaliar.
+- **Treino:** muitas operações curtas nos sete pares, só para ver o robô trabalhando. Tem placar separado e não é uma estratégia.
+
+## Começar
 Precisa de Windows 10 ou 11 e internet.
 
-**Primeira vez**
 1. Baixe o projeto (**Code → Download ZIP**) e use **Extrair tudo**.
 2. Dê dois cliques em **INICIAR.bat**. Ele instala o que faltar.
-3. Quando pedir, crie uma **conta demo** no MetaTrader 5 (**Arquivo → Abrir uma conta → MetaQuotes**).
-4. O painel abre no navegador.
+3. Na primeira vez, crie uma **conta demo** no MetaTrader 5 (**Arquivo → Abrir uma conta → MetaQuotes**).
+4. O painel abre no navegador. Deixe a janela preta aberta.
 
-**Nos outros dias:** dê dois cliques em **INICIAR.bat**. Ele abre o MetaTrader 5 se estiver fechado.
+Nos outros dias, é só o passo 2. Para parar, feche a janela preta.
 
-**No painel, aba de análise:** escolha a regra e o tempo, veja os sinais e o teste, e calcule o lote no quadro "Tamanho da operação".
+## Limites de segurança
+- Conta real é bloqueada no código; não há botão para liberar.
+- Automático e treino vêm desligados.
+- No teste: até 0,5% de risco por operação, com parada ao perder 1,5% no dia, 3% na semana ou 10% no total.
+- Toda operação vai com stop e alvo, que ficam no MetaTrader mesmo com o robô fechado.
+- Pelo celular, só aparelhos da sua rede Tailscale, com senha.
 
-**Para operar na demo:** aba **Operar (demo)**, confirme cada proposta ou ligue o automático. Há cartões com o resultado em aberto e um **modo treino**, separado do teste, só para ver o robô entrando e saindo. [Passo a passo](docs/GUIA.md).
+## O que ele não faz
+- Não envia aviso no celular.
+- Não avisa dia de notícia forte.
+- O teste com histórico não considera o juro de virar a noite (swap) nem a variação do spread.
 
-**Pelo celular (opcional):** Tailscale nos dois aparelhos, depois é só ler o QR code do painel.
+## Documentos
+- **[Guia](docs/GUIA.md):** instalar, operar, celular, ajustes e problemas comuns.
+- **[Regras](docs/REGRAS.md):** limites de risco e o que uma estratégia precisa para ser aprovada.
+- **[Governança](docs/GOVERNANCA.md):** quem decide, como mudar e o que fazer se algo der errado.
 
-**Para ajustar** capital, risco, stop e alvo: edite o `config.js` no Bloco de Notas, salve e aperte F5.
-
-Detalhes e problemas comuns: **[Guia completo](docs/GUIA.md)**. Critérios de risco e aprovação: **[Regras](docs/REGRAS.md)**. Quem decide, como mudar e o que fazer em problemas: **[Governança](docs/GOVERNANCA.md)**.
+**Ajustes:** capital, risco, stop e alvo ficam no `config.js` (Bloco de Notas; salve e aperte F5).
 
 ## Habilidades para o Claude
-Opcional: o painel funciona sem isso. Quem usar o Claude Code pode abrir esta pasta e pedir em português.
+Opcional. Quem usar o Claude Code pode abrir esta pasta e pedir em português.
 
 | Habilidade | Peça assim | O que ele faz |
 |---|---|---|
 | `ajustar-painel` | "Muda o risco para 0,3%" | Altera o `config.js` ou a tela e explica o efeito |
 | `testar-estrategia` | "Testa esta regra: compra quando..." | Escreve a regra, testa no histórico e diz se passa nos critérios |
 
-Para testar regras é preciso ter o [Node.js](https://nodejs.org) instalado e os preços já baixados pelo `INICIAR.bat`.
+Para testar regras é preciso ter o [Node.js](https://nodejs.org).
 
 ## Próximas evoluções
-Ideias, sem prazo. A ordem pode mudar conforme o uso.
-
-**Próximos passos**
-- Ajustar telas e textos depois do primeiro uso real.
-- Novas ideias de entrada e de saída.
-- Mostrar no painel o resultado da avaliação no histórico completo.
-
-**Depois**
+Sem prazo, na ordem que o uso pedir.
+- Aviso no celular quando abrir ou fechar uma operação.
+- Aviso de dia de notícia forte.
+- Abrir junto com o Windows.
 - Comparar as operações da demo com o que o histórico previa.
 - Incluir swap e spread real no teste.
-- Testar as regras nos outros pares pela tela, e ouro.
+- Ouro, ações e cripto.
 
-**Mais adiante**
-- Aviso no celular quando surgir um sinal.
-- Ações e cripto.
-
-Uma regra só deixa de ser "estudo" se cumprir os critérios de [Regras](docs/REGRAS.md), incluindo 3 meses em conta demo.
+Uma regra só deixa de ser "estudo" se cumprir todos os critérios de [Regras](docs/REGRAS.md), incluindo 3 meses em conta demo.
 
 ## Arquivos
 | Onde | O que é |
 |---|---|
-| `INICIAR.bat` | instala, atualiza os preços e abre o painel |
-| `ABRIR.html` | o painel |
+| `INICIAR.bat` | instala, abre o MetaTrader, atualiza os preços e abre o painel |
+| `ABRIR.html` e `app/` | o painel |
 | `config.js` | seus ajustes |
-| `app/` | a tela |
 | `robo.py` | o robô: serve o painel e envia ordens na demo |
 | `estrategias.py` | as três regras para o robô |
 | `atualizar.py` | baixa os preços |
 | `acesso.py` | senha e acesso pelo celular |
-| `dados/` | preços baixados (não vão para o GitHub) |
+| `dados/` | preços, placar e anotações (não vão para o GitHub) |
 | `docs/` | guia, regras e governança |
 | `.claude/skills/` | habilidades para o Claude |

@@ -1,6 +1,6 @@
 # Guia do Candle Lab
 
-Painel para analisar o EUR/USD: mostra o gráfico, os sinais de três regras, o teste de cada uma e calcula o tamanho da operação pelo risco. Ele só envia ordens em **conta demo**, com a sua confirmação ou no modo automático.
+Painel para acompanhar sete pares de forex e operar em **conta demo**: gráficos, sinais de três regras, teste de cada uma, cálculo do tamanho da operação, negociações e diário. Ordens só em demo, com a sua confirmação, no modo automático ou no modo treino.
 
 ## Instalação (uma vez)
 Precisa de Windows 10 ou 11 e internet.
@@ -124,4 +124,6 @@ Abra **config.js** no Bloco de Notas, mude o número, salve e aperte F5 no paine
 | "Histórico ainda curto" | Abra o gráfico H1 do EURUSD, espere carregar e rode de novo |
 | `winget` não é reconhecido | Instale o Python 3.14 pelo site python.org e rode o INICIAR.bat de novo |
 | Painel com "dados inventados" | Rode o INICIAR.bat |
+| Não entra nenhuma operação | Confira se o automático ou o treino está ligado e se o mercado está aberto (fim de semana e feriado não) |
+| "Algo Trading" não liga pelo painel | No MetaTrader, aperte Ctrl+E |
 

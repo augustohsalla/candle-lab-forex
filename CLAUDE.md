@@ -1,5 +1,5 @@
 # Candle Lab Forex
-Painel de análise de forex (EUR/USD) para uma pessoa que opera mas não é técnica.
+Painel de forex (7 pares; o teste automático é só EUR/USD) para uma pessoa que opera mas não é técnica.
 
 ## Regras do projeto
 - Textos em português simples.

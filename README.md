@@ -37,6 +37,16 @@ Precisa de Windows 10 ou 11 e internet.
 
 Detalhes e problemas comuns: **[Guia completo](docs/GUIA.md)**. Critérios de risco e aprovação: **[Regras](docs/REGRAS.md)**.
 
+## Habilidades para o Claude
+Opcional: o painel funciona sem isso. Quem usar o Claude Code pode abrir esta pasta e pedir em português.
+
+| Habilidade | Peça assim | O que ele faz |
+|---|---|---|
+| `ajustar-painel` | "Muda o risco para 0,3%" | Altera o `config.js` ou a tela e explica o efeito |
+| `testar-estrategia` | "Testa esta regra: compra quando..." | Escreve a regra, testa no histórico e diz se passa nos critérios |
+
+Para testar regras é preciso ter o [Node.js](https://nodejs.org) instalado e os preços já baixados pelo `INICIAR.bat`.
+
 ## Próximas evoluções
 Ideias, sem prazo. A ordem pode mudar conforme o uso.
 
@@ -65,3 +75,4 @@ Uma regra só deixa de ser "estudo" se cumprir os critérios de [Regras](docs/RE
 | `app/` | o programa |
 | `dados/` | preços baixados (não vão para o GitHub) |
 | `docs/` | guia e regras |
+| `.claude/skills/` | habilidades para o Claude |

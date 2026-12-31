@@ -22,6 +22,9 @@ PORTA = 8765
 PAR = "EURUSD"
 MAGICO = 505050           # marca as ordens do robô
 PIP = 0.0001
+# Modo treino: opera muito só para exercitar o robô. Marca própria, fora do placar e das travas do teste.
+TREINO = 505051
+TREINO_LOTE, TREINO_PIPS, TREINO_MINUTOS, TREINO_POR_DIA = 0.01, 8, 60, 30
 RISCO_MAXIMO = 0.5        # % da banca por operação
 LIMITES = {"dia": 1.5, "semana": 3.0, "total": 10.0}   # % da banca
 SPREAD_MAXIMO = 2.0       # pips
@@ -152,8 +155,8 @@ class Robo:
             chaves.pop()
         return chaves[-1]
 
-    def posicoes(self):
-        return [p for p in (self.mt5.positions_get(symbol=PAR) or []) if p.magic == MAGICO]
+    def posicoes(self, marca=MAGICO):
+        return [p for p in (self.mt5.positions_get(symbol=PAR) or []) if p.magic == marca]
 
     def travas(self):
         salvas = self.estado.get("travas", {})
@@ -230,7 +233,7 @@ class Robo:
         if any(origem.get(str(p.ticket)) == f"{regra}|{tempo}" for p in minhas):
             raise Recusa("Essa regra e tempo já têm uma operação aberta.")
         contrario = mt5.ORDER_TYPE_SELL if lado > 0 else mt5.ORDER_TYPE_BUY
-        if any(p.type == contrario for p in (mt5.positions_get(symbol=PAR) or [])):
+        if any(p.type == contrario and p.magic != TREINO for p in (mt5.positions_get(symbol=PAR) or [])):
             raise Recusa("Há uma operação aberta no sentido contrário.")
         cfg = self.config()
         banca, risco_pct = cfg["capital"], cfg["riscoPorTrade"]
@@ -330,6 +333,77 @@ class Robo:
                 motivos.append(f"{s['tempo']} {s['regra']}: {e}")
         dizer(" | ".join(motivos) if motivos else "Ordem enviada." if sinais else "Sem sinal novo.")
 
+    def ligar_treino(self, ligado):
+        if ligado:
+            self.conta_demo()
+            if not self.estado["ligado"]:
+                raise Recusa("Ligue o robô antes.")
+        antes = self.estado.get("treino", {})
+        self.estado["treino"] = {**antes, "ligado": ligado, "texto": "Aguardando o próximo candle." if ligado else "Desligado."}
+        self.anotar(f"Modo treino {'LIGADO' if ligado else 'desligado'}")
+        return {}
+
+    def treinar(self):
+        """Segue o último candle de 15 min: uma operação por vez, stop e alvo curtos, fecha em 1 hora."""
+        t = self.estado.get("treino")
+        if not t or not t.get("ligado") or not self.estado["ligado"]:
+            return
+        mt5 = self.mt5
+        self.conta_demo()
+        tick, info = mt5.symbol_info_tick(PAR), mt5.symbol_info(PAR)
+        if not mt5.terminal_info().trade_allowed:
+            t["texto"] = "Parado: Algo Trading desligado."
+            return
+        abertas = self.posicoes(TREINO)
+        for p in abertas:
+            if tick.time - p.time >= TREINO_MINUTOS * 60:
+                self.fechar(p.ticket)
+        if abertas:
+            t["texto"] = "Com uma operação de treino aberta."
+            return
+        vela = mt5.copy_rates_from_pos(PAR, mt5.TIMEFRAME_M15, 1, 1)
+        if vela is None or not len(vela):
+            return
+        v = vela[0]
+        quando, dia = int(v["time"]), quando_utc(tick.time).strftime("%Y-%m-%d")
+        if t.get("dia") != dia:
+            t["dia"], t["hoje"] = dia, 0
+        lado = 1 if v["close"] > v["open"] else -1 if v["close"] < v["open"] else 0
+        # candle já usado, velho (mercado parado) ou sem direção: espera
+        if quando == t.get("candle") or tick.time - quando > 35 * 60 or not lado:
+            t["texto"] = "Aguardando o próximo candle de 15 min."
+            return
+        if t["hoje"] >= TREINO_POR_DIA:
+            t["texto"] = f"Limite de {TREINO_POR_DIA} operações de treino por dia."
+            return
+        if (tick.ask - tick.bid) / PIP > SPREAD_MAXIMO:
+            t["texto"] = "Spread alto, esperando."
+            return
+        preco = tick.ask if lado > 0 else tick.bid
+        distancia = TREINO_PIPS * PIP
+        t["candle"] = quando
+        self.salvar()
+        r = mt5.order_send({
+            "action": mt5.TRADE_ACTION_DEAL, "symbol": PAR, "volume": TREINO_LOTE,
+            "type": mt5.ORDER_TYPE_BUY if lado > 0 else mt5.ORDER_TYPE_SELL, "price": preco,
+            "sl": round(preco - lado * distancia, info.digits), "tp": round(preco + lado * distancia, info.digits),
+            "deviation": 10, "magic": TREINO, "comment": "treino", "type_time": mt5.ORDER_TIME_GTC,
+            "type_filling": mt5.ORDER_FILLING_FOK if info.filling_mode & 1 else
+            mt5.ORDER_FILLING_IOC if info.filling_mode & 2 else mt5.ORDER_FILLING_RETURN})
+        if r is None or r.retcode != mt5.TRADE_RETCODE_DONE:
+            t["texto"] = f"A corretora recusou: {mt5.last_error() if r is None else r.comment}"
+            self.anotar("TREINO recusado pela corretora")
+            return
+        t["hoje"] += 1
+        t["texto"] = "Operação de treino enviada."
+        self.anotar(f"TREINO {'compra' if lado > 0 else 'venda'} {TREINO_LOTE} a {r.price}")
+
+    def placar_treino(self):
+        ops = [o for o in self.encerradas(None) if o["treino"]]
+        return {**{"ligado": False, "texto": "Desligado."}, **self.estado.get("treino", {}),
+                "operacoes": len(ops), "ganhos": sum(o["resultado"] > 0 for o in ops),
+                "resultado": sum(o["resultado"] for o in ops)}
+
     def comecar_teste(self):
         """Um teste só: o placar conta desde a primeira vez que o automático foi ligado."""
         if "teste" not in self.estado:
@@ -395,7 +469,7 @@ class Robo:
     def fechar(self, ticket):
         self.conta_demo()
         mt5 = self.mt5
-        for p in self.posicoes():
+        for p in self.posicoes() + self.posicoes(TREINO):
             if p.ticket != ticket:
                 continue
             compra = p.type == mt5.ORDER_TYPE_BUY
@@ -403,7 +477,7 @@ class Robo:
             r = mt5.order_send({
                 "action": mt5.TRADE_ACTION_DEAL, "symbol": PAR, "volume": p.volume, "position": p.ticket,
                 "type": mt5.ORDER_TYPE_SELL if compra else mt5.ORDER_TYPE_BUY,
-                "price": tick.bid if compra else tick.ask, "deviation": 20, "magic": MAGICO,
+                "price": tick.bid if compra else tick.ask, "deviation": 20, "magic": p.magic,
                 "type_time": mt5.ORDER_TIME_GTC,
                 "type_filling": mt5.ORDER_FILLING_FOK if info.filling_mode & 1 else
                 mt5.ORDER_FILLING_IOC if info.filling_mode & 2 else mt5.ORDER_FILLING_RETURN})
@@ -420,7 +494,7 @@ class Robo:
             cor, texto = status_aberta(lado, p.price_open, p.price_current, p.sl)
             out.append({"ticket": p.ticket, "par": p.symbol, "lado": lado, "lote": p.volume,
                         "preco": p.price_open, "stop": p.sl, "alvo": p.tp, "resultado": p.profit,
-                        "robo": p.magic == MAGICO, "cor": cor, "status": texto})
+                        "robo": p.magic == MAGICO, "treino": p.magic == TREINO, "cor": cor, "status": texto})
         return out
 
     def encerradas(self, limite=15):
@@ -439,7 +513,7 @@ class Robo:
                           ("vermelho", "Perda") if valor < 0 else ("amarelo", "Zero a zero"))
             out.append({"par": ds[0].symbol, "lado": 1 if ds[0].type == self.mt5.ORDER_TYPE_BUY else -1,
                         "lote": ds[0].volume, "resultado": valor, "quando": ds[-1].time,
-                        "robo": ds[0].magic == MAGICO, "cor": cor, "status": texto})
+                        "robo": ds[0].magic == MAGICO, "treino": ds[0].magic == TREINO, "cor": cor, "status": texto})
         return sorted(out, key=lambda o: o["quando"], reverse=True)[:limite]
 
     def painel(self):
@@ -452,7 +526,7 @@ class Robo:
                 "saldo": conta.equity, "banca": banca, "risco": risco, "limites": LIMITES,
                 "algo": bool(self.mt5.terminal_info().trade_allowed),
                 "resultados": self.resultados(), "registro": self.estado["registro"][::-1][:30],
-                "posicoes": self.abertas(), "encerradas": self.encerradas(),
+                "treino": self.placar_treino(), "posicoes": self.abertas(), "encerradas": self.encerradas(),
                 "conferencia": self.conferencia, "teste": self.estado.get("teste"), "resumo": self.resumo(),
                 "mudancas": self.estado.get("mudancas", [])[::-1][:20]}
 
@@ -581,6 +655,8 @@ def servidor(robo, porta=PORTA, acesso=None, celular=False, trava=None, token=No
                 if not robo.estado["ligado"]:
                     robo.auto["ligado"] = False
                     robo.estado["auto"] = robo.auto
+                    if robo.estado.get("treino"):
+                        robo.estado["treino"]["ligado"] = False
                 robo.anotar("Robô ligado" if robo.estado["ligado"] else "Robô DESLIGADO")
                 return {}
 
@@ -601,6 +677,7 @@ def servidor(robo, porta=PORTA, acesso=None, celular=False, trava=None, token=No
                      "/api/ligar": ligar,
                      "/api/algo": lambda: robo.algo(bool(corpo.get("ligar"))),
                      "/api/auto": lambda: robo.automatico(corpo),
+                     "/api/treino": lambda: robo.ligar_treino(bool(corpo.get("ligado"))),
                      "/api/travas": lambda: robo.ajustar_travas(corpo)}
             def parear():
                 if corpo.get("desligar"):
@@ -637,7 +714,7 @@ def servidor(robo, porta=PORTA, acesso=None, celular=False, trava=None, token=No
             self.proxima = time.monotonic() + INTERVALO
             if celular:
                 return  # só a porta principal roda o automático
-            manter_acordado(robo.auto["ligado"])
+            manter_acordado(robo.auto["ligado"] or bool(robo.estado.get("treino", {}).get("ligado")))
             try:
                 with trava:
                     robo.conferir()
@@ -646,6 +723,11 @@ def servidor(robo, porta=PORTA, acesso=None, celular=False, trava=None, token=No
                 robo.mt5.initialize()  # tenta reconectar se o MetaTrader foi reaberto
             except Exception as e:
                 robo.conferencia = {"quando": f"{datetime.now():%d/%m %H:%M}", "texto": f"Erro: {e}"}
+            try:  # separado: erro no treino não atrapalha o teste
+                with trava:
+                    robo.treinar()
+            except Exception as e:
+                robo.estado.get("treino", {})["texto"] = f"Erro: {e}"
 
     return Servidor(("127.0.0.1", porta), Pedido), token
 

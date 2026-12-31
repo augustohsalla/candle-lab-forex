@@ -30,6 +30,10 @@ O histórico de mudanças é o próprio histórico do GitHub (**Commits**). Trav
 - Revise o placar em intervalos combinados, por exemplo uma vez por semana.
 - Só se fala em conta real depois de cumprir todos os critérios de [REGRAS.md](REGRAS.md).
 
+## Modo treino
+- Serve para conferir o robô, nunca para aprovar regra.
+- Só conta demo, placar separado, 0,01 lote e no máximo 30 operações por dia.
+
 ## Dados e segurança
 | Item | Onde fica | Vai para o GitHub? |
 |---|---|---|
@@ -43,7 +47,7 @@ O repositório é privado. Antes de enviar, confira a lista de arquivos alterado
 ## Se algo der errado
 | Situação | Faça |
 |---|---|
-| Quero parar as ordens novas | Aba **Operar (demo)** → **Desligar automático** ou **Desligar robô** |
+| Quero parar as ordens novas | Aba **Operar (demo)** → **Desligar automático**, **Desligar treino** ou **Desligar robô** |
 | O painel não responde | Desligue o **Algo Trading** no MetaTrader (Ctrl+E) e feche a janela preta |
 | Quero sair de uma operação | **Fechar agora** no painel, ou feche pelo MetaTrader |
 | Perdi o celular | Troque a senha no computador (derruba os acessos) e remova o aparelho no Tailscale |

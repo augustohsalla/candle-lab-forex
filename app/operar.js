@@ -119,13 +119,19 @@
 
       const r = p.resultados, limiteDia = p.banca * p.limites.dia / 100;
       const cartoes = $('cartoes'); cartoes.textContent = '';
+      // Só o que já está aberto: não é previsão de lucro. 100.000 = unidades em 1 lote de EUR/USD.
+      const noNivel = nivel => p.posicoes.reduce((t, o) => t + (o[nivel] ? (o[nivel] - o.preco) * o.lado * o.lote * 100000 : 0), 0);
+      const aberto = p.posicoes.reduce((t, o) => t + o.resultado, 0);
       for (const [titulo, valor, cor] of [
         ['MetaTrader', p.conectado ? 'Conectado' : 'Sem conexão', p.conectado ? 'bom' : 'ruim'],
         ['Conta', 'DEMO ' + p.conta, 'bom'],
         ['Algo Trading', p.algo ? 'Ligado' : 'Desligado', p.algo ? 'bom' : 'atencao'],
         ['Robô', p.ligado ? 'Ligado' : 'Desligado', p.ligado ? 'bom' : 'ruim'],
         ['Automático', p.auto.ligado ? 'Ligado · ' + p.auto.tempo : 'Desligado', p.auto.ligado ? 'bom' : ''],
-        ['Operações abertas', `${p.posicoes.filter(o => o.robo).length} de ${p.travas.maxOperacoes}` + (p.posicoes.some(o => !o.robo) ? ' + manuais' : ''), ''],
+        ['Operações abertas', `${p.posicoes.filter(o => o.robo).length} de ${p.travas.maxOperacoes}` + (p.posicoes.some(o => !o.robo && !o.treino) ? ' + manuais' : ''), ''],
+        ['Em aberto agora', dinheiro(aberto), aberto < 0 ? 'ruim' : aberto > 0 ? 'bom' : ''],
+        ['Se bater os alvos', dinheiro(noNivel('alvo')), ''],
+        ['Se bater os stops', dinheiro(noNivel('stop')), p.posicoes.some(o => !o.stop) ? 'ruim' : ''],
         ['Resultado fechado', dinheiro(r.fechado), r.fechado < 0 ? 'ruim' : ''],
         ['Perda hoje', `${dinheiro(r.perda.dia)} de ${dinheiro(limiteDia)}`, r.perda.dia >= limiteDia ? 'ruim' : '']
       ]) {
@@ -161,6 +167,10 @@
       botao(ab, p.auto.ligado ? 'Desligar automático' : 'Ligar automático',
         () => api('auto', { ligado: !p.auto.ligado, regra: $('autoRegra').value, tempo: $('autoTempo').value }));
 
+      const t = p.treino, tr = $('treinoBotao'); tr.textContent = '';
+      botao(tr, t.ligado ? 'Desligar treino' : 'Ligar treino', () => api('treino', { ligado: !t.ligado }));
+      $('treinoPlacar').textContent = `${t.texto} Encerradas: ${t.operacoes} · ganhas: ${t.ganhos} · resultado ${dinheiro(t.resultado)}`;
+
       $('teste').textContent = (p.teste ? `Desde ${p.teste.inicio}. ` : 'O placar começa ao ligar o automático. ')
         + `Última conferência ${p.conferencia.quando}: ${p.conferencia.texto}`;
       const s_ = p.resumo, rc = $('resumoCiclo'); rc.textContent = '';
@@ -193,8 +203,8 @@
       for (const o of p.posicoes) {
         const c = el(pos, 'div', undefined, 'proposta');
         status(c, o);
-        el(c, 'p', `${o.lado > 0 ? 'Compra' : 'Venda'} ${o.lote} ${o.par} a ${o.preco.toFixed(5)} · stop ${o.stop ? o.stop.toFixed(5) : 'nenhum'} · alvo ${o.alvo ? o.alvo.toFixed(5) : 'nenhum'} · agora ${dinheiro(o.resultado)} · ${o.robo ? 'pelo painel' : 'feita à mão'}`);
-        if (o.robo) botao(c, 'Fechar agora', () => api('fechar', { ticket: o.ticket }));
+        el(c, 'p', `${o.lado > 0 ? 'Compra' : 'Venda'} ${o.lote} ${o.par} a ${o.preco.toFixed(5)} · stop ${o.stop ? o.stop.toFixed(5) : 'nenhum'} · alvo ${o.alvo ? o.alvo.toFixed(5) : 'nenhum'} · agora ${dinheiro(o.resultado)} · ${o.treino ? 'treino' : o.robo ? 'pelo painel' : 'feita à mão'}`);
+        if (o.robo || o.treino) botao(c, 'Fechar agora', () => api('fechar', { ticket: o.ticket }));
       }
 
       const enc = $('encerradas'); enc.textContent = '';
@@ -202,7 +212,7 @@
       for (const o of p.encerradas) {
         const c = el(enc, 'div', undefined, 'proposta');
         status(c, o);
-        el(c, 'span', ` ${o.lado > 0 ? 'Compra' : 'Venda'} ${o.lote} ${o.par} · ${dinheiro(o.resultado)} · ${o.robo ? 'pelo painel' : 'feita à mão'}`);
+        el(c, 'span', ` ${o.lado > 0 ? 'Compra' : 'Venda'} ${o.lote} ${o.par} · ${dinheiro(o.resultado)} · ${o.treino ? 'treino' : o.robo ? 'pelo painel' : 'feita à mão'}`);
       }
 
       const reg = $('registro'); reg.textContent = '';

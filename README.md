@@ -33,7 +33,7 @@ Precisa de Windows 10 ou 11 e internet.
 
 **No painel, aba de análise:** escolha a regra e o tempo, veja os sinais e o teste, e calcule o lote no quadro "Tamanho da operação".
 
-**Para operar na demo:** aba **Operar (demo)**, confirme cada proposta ou ligue o automático. [Passo a passo](docs/GUIA.md).
+**Para operar na demo:** aba **Operar (demo)**, confirme cada proposta ou ligue o automático. Há cartões com o resultado em aberto e um **modo treino**, separado do teste, só para ver o robô entrando e saindo. [Passo a passo](docs/GUIA.md).
 
 **Pelo celular (opcional):** Tailscale nos dois aparelhos, depois é só ler o QR code do painel.
 
